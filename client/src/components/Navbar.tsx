@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -8,6 +7,9 @@ import {
   LogOut,
   Menu,
   X,
+  Search,
+  Phone,
+  GraduationCap,
 } from "lucide-react";
 
 import { brand } from "../config/brand";
@@ -15,12 +17,12 @@ import { useAuth } from "../context/AuthContext";
 
 const links = [
   { to: "/", label: "Home" },
-  { to: "/about", label: "About" },
-  { to: "/founder", label: "Founder" },
   { to: "/courses", label: "Courses" },
   { to: "/teachers", label: "Teachers" },
   { to: "/results", label: "Results" },
   { to: "/notices", label: "Notices" },
+  { to: "/about", label: "About Us" },
+  { to: "/founder", label: "Founder" },
   { to: "/gallery", label: "Gallery" },
   { to: "/contact", label: "Contact" },
 ];
@@ -28,21 +30,18 @@ const links = [
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [search, setSearch] = useState("");
 
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
+    const onScroll = () => setScrolled(window.scrollY > 15);
 
     window.addEventListener("scroll", onScroll);
     onScroll();
 
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-    };
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   useEffect(() => {
@@ -63,51 +62,68 @@ export function Navbar() {
     setOpen(false);
   }
 
+  function handleSearch(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    const query = search.trim();
+
+    if (query) {
+      navigate(`/courses?search=${encodeURIComponent(query)}`);
+      setSearch("");
+      closeMenu();
+    }
+  }
+
+  const dashboardPath =
+    user?.role === "ADMIN"
+      ? "/admin/dashboard"
+      : "/student/dashboard";
+
   return (
     <header
       className={`sticky top-0 z-50 w-full border-b transition-all duration-300 ${
         scrolled
-          ? "border-[#e8e3d8] bg-white/95 shadow-[0_8px_30px_rgba(15,23,42,0.07)] backdrop-blur-xl"
-          : "border-[#f0ede6] bg-white"
+          ? "border-slate-200 bg-white/95 shadow-[0_5px_25px_rgba(15,23,42,0.07)] backdrop-blur-xl"
+          : "border-slate-100 bg-white"
       }`}
     >
-      <nav className="container-page flex h-[72px] items-center justify-between gap-3 sm:h-[76px]">
+      <nav className="container-page flex min-h-[76px] items-center justify-between gap-4">
         {/* BRAND */}
         <Link
           to="/"
           onClick={closeMenu}
-          className="group flex shrink-0 items-center gap-2.5 sm:gap-3"
+          className="group flex shrink-0 items-center gap-2.5"
         >
-          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-[0_5px_18px_rgba(11,31,77,0.12)] transition-transform duration-300 group-hover:-translate-y-0.5 sm:h-11 sm:w-11">
+          <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-white transition-transform duration-300 group-hover:scale-105">
             <img
               src="/logo.png"
-              alt="REMON ACADEMY"
-              className="h-full w-full object-contain p-1.5"
+              alt="REMON Academy"
+              className="h-full w-full object-contain p-1"
             />
           </div>
 
-          <div className="leading-none">
-            <div className="font-display text-[16px] font-extrabold tracking-tight text-[#0b1f4d] sm:text-[17px]">
+          <div className="leading-tight">
+            <h2 className="font-display text-[17px] font-extrabold tracking-tight text-[#0b1f4d]">
               {brand.name}
-            </div>
+            </h2>
 
-            <div className="mt-1.5 text-[8px] font-semibold uppercase tracking-[0.19em] text-slate-400 sm:text-[9px] sm:tracking-[0.24em]">
-              Education • Excellence
-            </div>
+            <p className="mt-1 text-[8px] font-bold uppercase tracking-[0.2em] text-slate-400">
+              Learn • Grow • Achieve
+            </p>
           </div>
         </Link>
 
         {/* DESKTOP NAVIGATION */}
-        <div className="hidden items-center gap-0.5 xl:flex">
+        <div className="hidden items-center gap-1 lg:flex">
           {links.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               className={({ isActive }) =>
-                `relative rounded-full px-3 py-2 text-[12px] font-semibold transition-all duration-200 2xl:px-3.5 2xl:text-[13px] ${
+                `relative whitespace-nowrap rounded-full px-2.5 py-2 text-[12px] font-semibold transition-all xl:px-3 ${
                   isActive
                     ? "text-[#0b1f4d]"
-                    : "text-slate-500 hover:text-[#0b1f4d]"
+                    : "text-slate-500 hover:bg-slate-50 hover:text-[#0b1f4d]"
                 }`
               }
             >
@@ -117,7 +133,7 @@ export function Navbar() {
 
                   {isActive && (
                     <motion.span
-                      layoutId="navbar-active"
+                      layoutId="remon-navbar-active"
                       className="absolute bottom-0 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[#c9a24b]"
                     />
                   )}
@@ -127,23 +143,44 @@ export function Navbar() {
           ))}
         </div>
 
-        {/* DESKTOP ACTIONS */}
-        <div className="hidden shrink-0 items-center gap-2 xl:flex">
+        {/* DESKTOP SEARCH + LOGIN */}
+        <div className="hidden shrink-0 items-center gap-3 lg:flex">
+          <form
+            onSubmit={handleSearch}
+            className="flex h-10 w-[175px] items-center gap-2 rounded-full border border-slate-200 bg-white px-3 transition-all focus-within:border-[#c9a24b] focus-within:shadow-sm xl:w-[205px]"
+          >
+            <Search className="h-4 w-4 shrink-0 text-slate-400" />
+
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search courses..."
+              aria-label="Search courses"
+              className="w-full min-w-0 bg-transparent text-xs text-slate-700 outline-none placeholder:text-slate-400"
+            />
+          </form>
+
+          <a
+            href="tel:01567936519"
+            className="hidden items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-emerald-600 xl:flex"
+          >
+            <Phone className="h-4 w-4" />
+            01567936519
+          </a>
+
           {user ? (
-            <div className="ml-1 flex items-center gap-2">
+            <div className="flex items-center gap-2">
               <Link
-                to={
-                  user.role === "ADMIN"
-                    ? "/admin/dashboard"
-                    : "/student/dashboard"
-                }
-                className="flex items-center gap-2 rounded-full border border-[#0b1f4d] bg-[#0b1f4d] px-4 py-2.5 text-xs font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-[#071535] hover:shadow-lg"
+                to={dashboardPath}
+                className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#0b1f4d] px-4 py-2.5 text-xs font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-[#071535]"
               >
                 <LayoutDashboard className="h-4 w-4" />
                 Dashboard
               </Link>
 
               <button
+                type="button"
                 onClick={handleLogout}
                 aria-label="Logout"
                 className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition-all hover:border-red-200 hover:bg-red-50 hover:text-red-500"
@@ -154,11 +191,9 @@ export function Navbar() {
           ) : (
             <Link
               to="/login"
-              className="group ml-1 flex items-center gap-2 rounded-full bg-[#0b1f4d] px-5 py-2.5 text-xs font-bold text-white shadow-[0_8px_24px_rgba(11,31,77,0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#071535] hover:shadow-xl"
+              className="whitespace-nowrap rounded-lg bg-[#0b1f4d] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[#071535] hover:shadow-md"
             >
               Student Login
-
-              <ChevronDown className="h-3.5 w-3.5 -rotate-90 transition-transform group-hover:translate-x-0.5" />
             </Link>
           )}
         </div>
@@ -167,9 +202,9 @@ export function Navbar() {
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          aria-label="Toggle menu"
+          aria-label="Toggle navigation menu"
           aria-expanded={open}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e8e3d8] text-[#0b1f4d] transition-all hover:border-[#c9a24b] hover:text-[#c9a24b] xl:hidden sm:h-11 sm:w-11"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-[#0b1f4d] transition-all hover:border-[#c9a24b] lg:hidden"
         >
           {open ? (
             <X className="h-5 w-5" />
@@ -188,7 +223,7 @@ export function Navbar() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={closeMenu}
-              className="fixed inset-0 top-[72px] bg-[#071535]/25 backdrop-blur-[2px] xl:hidden sm:top-[76px]"
+              className="fixed inset-0 top-[76px] z-40 bg-[#071535]/30 backdrop-blur-[2px] lg:hidden"
             />
 
             <motion.div
@@ -196,26 +231,42 @@ export function Navbar() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12 }}
               transition={{ duration: 0.2 }}
-              className="absolute left-0 right-0 top-full max-h-[calc(100vh-72px)] overflow-y-auto border-b border-[#e8e3d8] bg-white shadow-[0_20px_40px_rgba(15,23,42,0.12)] xl:hidden"
+              className="absolute left-0 right-0 top-full z-50 max-h-[calc(100vh-76px)] overflow-y-auto border-b border-slate-200 bg-white shadow-xl lg:hidden"
             >
-              <div className="container-page py-4">
+              <div className="container-page py-5">
+                {/* MOBILE SEARCH */}
+                <form
+                  onSubmit={handleSearch}
+                  className="mb-4 flex h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 focus-within:border-[#c9a24b]"
+                >
+                  <Search className="h-4 w-4 text-slate-400" />
+
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search courses..."
+                    aria-label="Search courses"
+                    className="w-full bg-transparent text-sm outline-none"
+                  />
+                </form>
+
                 {/* MOBILE BRAND */}
-                <div className="mb-3 flex items-center gap-3 border-b border-[#eeeae1] pb-4">
-                  <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg bg-white">
+                <div className="mb-4 flex items-center gap-3 border-b border-slate-100 pb-4">
+                  <div className="flex h-10 w-10 items-center justify-center">
                     <img
                       src="/logo.png"
-                      alt="REMON ACADEMY"
-                      className="h-full w-full object-contain p-1"
+                      alt="REMON Academy"
+                      className="h-full w-full object-contain"
                     />
                   </div>
 
                   <div>
-                    <p className="text-sm font-bold text-[#0b1f4d]">
+                    <p className="text-sm font-extrabold text-[#0b1f4d]">
                       {brand.name}
                     </p>
-
-                    <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-                      Education • Excellence
+                    <p className="text-[10px] font-medium text-slate-400">
+                      Learn • Grow • Achieve
                     </p>
                   </div>
                 </div>
@@ -230,15 +281,14 @@ export function Navbar() {
                       className={({ isActive }) =>
                         `flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold transition-all ${
                           isActive
-                            ? "bg-[#0b1f4d] text-white shadow-sm"
-                            : "text-slate-600 hover:bg-[#f8f7f4] hover:text-[#0b1f4d]"
+                            ? "bg-[#0b1f4d] text-white"
+                            : "text-slate-600 hover:bg-slate-50 hover:text-[#0b1f4d]"
                         }`
                       }
                     >
                       {({ isActive }) => (
                         <>
-                          <span>{link.label}</span>
-
+                          {link.label}
                           {isActive && (
                             <span className="h-1.5 w-1.5 rounded-full bg-[#e0c179]" />
                           )}
@@ -248,27 +298,33 @@ export function Navbar() {
                   ))}
                 </div>
 
-                {/* MOBILE ACTIONS */}
-                <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#eeeae1] pt-4">
+                {/* CONTACT */}
+                <a
+                  href="tel:01567936519"
+                  className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700"
+                >
+                  <Phone className="h-4 w-4" />
+                  01567936519
+                </a>
+
+                {/* MOBILE LOGIN */}
+                <div className="mt-3 border-t border-slate-100 pt-4">
                   {user ? (
-                    <div className="flex w-full items-center justify-between gap-2">
+                    <div className="flex gap-2">
                       <Link
+                        to={dashboardPath}
                         onClick={closeMenu}
-                        to={
-                          user.role === "ADMIN"
-                            ? "/admin/dashboard"
-                            : "/student/dashboard"
-                        }
-                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0b1f4d] px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-[#071535]"
+                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0b1f4d] px-4 py-3 text-sm font-bold text-white"
                       >
                         <LayoutDashboard className="h-4 w-4" />
                         Dashboard
                       </Link>
 
                       <button
+                        type="button"
                         onClick={handleLogout}
+                        className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-red-50 hover:text-red-500"
                         aria-label="Logout"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-500"
                       >
                         <LogOut className="h-4 w-4" />
                       </button>
@@ -277,9 +333,11 @@ export function Navbar() {
                     <Link
                       to="/login"
                       onClick={closeMenu}
-                      className="w-full rounded-xl bg-[#0b1f4d] px-5 py-3 text-center text-xs font-bold text-white transition-colors hover:bg-[#071535]"
+                      className="flex items-center justify-center gap-2 rounded-xl bg-[#0b1f4d] px-5 py-3 text-sm font-bold text-white"
                     >
+                      <GraduationCap className="h-4 w-4" />
                       Student Login
+                      <ChevronDown className="h-4 w-4 -rotate-90" />
                     </Link>
                   )}
                 </div>

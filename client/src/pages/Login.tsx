@@ -8,9 +8,10 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   GraduationCap,
-  LockKeyhole,
   Eye,
   EyeOff,
+  LockKeyhole,
+  Sparkles,
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
@@ -23,43 +24,92 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>;
 
-function GoldenSphere({
-  className,
-  duration,
-  delay = 0,
-}: {
-  className: string;
-  duration: number;
-  delay?: number;
-}) {
+function LoginVisual() {
   const reduceMotion = useReducedMotion();
 
   return (
-    <motion.div
-      initial={{ y: 0, x: 0 }}
-      animate={
-        reduceMotion
-          ? undefined
-          : {
-              y: [0, -14, 0, 12, 0],
-              x: [0, 8, 0, -8, 0],
-            }
-      }
-      transition={{
-        duration,
-        delay,
-        repeat: Infinity,
-        ease: "easeInOut",
-      }}
-      className={`pointer-events-none absolute rounded-full ${className}`}
-      style={{
-        background:
-          "radial-gradient(circle at 32% 24%, #fff0b5 0%, #d8b66d 18%, #9b7038 48%, #4b2c15 78%, #21150e 100%)",
-        boxShadow:
-          "inset -10px -14px 24px rgba(0,0,0,.45), inset 5px 5px 14px rgba(255,239,180,.3), 0 0 22px rgba(201,162,75,.12)",
-        willChange: reduceMotion ? "auto" : "transform",
-      }}
-    />
+    <section className="relative hidden min-h-[620px] overflow-hidden bg-[#101714] p-8 md:flex md:flex-col md:justify-between lg:p-10">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_48%_45%,#243b34_0%,#101a17_42%,#080d0b_100%)]" />
+
+      <div className="absolute -left-24 top-1/4 h-72 w-72 rounded-full bg-emerald-400/10 blur-[100px]" />
+      <div className="absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-amber-400/10 blur-[100px]" />
+
+      {/* Brand */}
+      <div className="relative z-10 flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white">
+          <img
+            src="/logo.png"
+            alt="REMON Academy"
+            className="h-full w-full object-contain p-1"
+          />
+        </div>
+        <div>
+          <p className="text-sm font-semibold tracking-wide text-white">
+            REMON Academy
+          </p>
+          <p className="text-[10px] tracking-[0.22em] text-white/45">
+            LEARN. GROW. ACHIEVE.
+          </p>
+        </div>
+      </div>
+
+      {/* Glowing Orb */}
+      <div className="relative z-10 flex flex-1 items-center justify-center">
+        <motion.div
+          animate={
+            reduceMotion
+              ? undefined
+              : {
+                  y: [0, -15, 0],
+                  rotate: [0, 5, 0, -5, 0],
+                }
+          }
+          transition={{
+            duration: 8,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
+          className="relative flex h-64 w-64 items-center justify-center sm:h-72 sm:w-72 lg:h-80 lg:w-80"
+        >
+          <div className="absolute inset-0 rounded-full bg-emerald-300/10 blur-3xl" />
+
+          <div className="absolute inset-5 rounded-full border border-white/10 bg-[radial-gradient(circle_at_30%_25%,#e4fff1_0%,#8dd8b3_12%,#267c65_35%,#102d29_65%,#071411_100%)] shadow-[inset_-20px_-25px_45px_rgba(0,0,0,.7),inset_12px_12px_30px_rgba(255,255,255,.25),0_0_70px_rgba(91,211,160,.2)]" />
+
+          <div className="absolute left-0 top-1/3 h-10 w-full rotate-[-25deg] rounded-full bg-gradient-to-r from-transparent via-white/50 to-transparent blur-xl" />
+
+          <div className="absolute right-7 top-12 h-16 w-16 rounded-full bg-amber-300/30 blur-2xl" />
+
+          <div className="relative z-10 flex h-24 w-24 items-center justify-center rounded-full border border-white/20 bg-white/10 shadow-2xl backdrop-blur-md">
+            <GraduationCap className="h-12 w-12 text-white" strokeWidth={1.2} />
+          </div>
+        </motion.div>
+
+        <div className="absolute bottom-8 left-0 right-0 flex justify-center">
+          <div className="h-px w-2/3 bg-gradient-to-r from-transparent via-emerald-300/40 to-transparent" />
+        </div>
+      </div>
+
+      {/* Bottom Text */}
+      <div className="relative z-10 max-w-md">
+        <div className="mb-4 flex items-center gap-2 text-emerald-200">
+          <Sparkles className="h-4 w-4" />
+          <span className="text-xs font-medium uppercase tracking-[0.25em]">
+            Your Learning Journey
+          </span>
+        </div>
+
+        <h2 className="text-3xl font-semibold leading-tight text-white lg:text-4xl">
+          Learn Today.
+          <br />
+          <span className="text-emerald-200">Lead Tomorrow.</span>
+        </h2>
+
+        <p className="mt-4 max-w-sm text-sm leading-7 text-white/55">
+          Continue your journey with REMON Academy. Access your courses,
+          learning resources and academic progress in one place.
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -100,104 +150,66 @@ export default function Login() {
   }
 
   return (
-    <main className="relative flex min-h-[calc(100vh-80px)] items-center justify-center overflow-hidden bg-[#050505] px-5 py-12 text-white">
+    <main className="relative flex min-h-[calc(100vh-80px)] items-center justify-center overflow-hidden bg-[#070b09] px-4 py-8 text-white sm:px-6 lg:px-8">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,#17231d_0%,#0a100d_55%,#050706_100%)]" />
 
-      {/* SIMPLE BACKGROUND */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,#292929_0%,#111111_48%,#030303_100%)]" />
-
-      {/* THREE LIGHTWEIGHT GOLDEN SPHERES */}
-      <GoldenSphere
-        className="left-[5%] top-[38%] h-28 w-28 opacity-80 sm:h-44 sm:w-44"
-        duration={12}
-      />
-
-      <GoldenSphere
-        className="right-[7%] top-[12%] h-24 w-24 opacity-90 sm:h-36 sm:w-36"
-        duration={14}
-        delay={1}
-      />
-
-      <GoldenSphere
-        className="right-[7%] bottom-[8%] h-32 w-32 opacity-80 sm:h-48 sm:w-48"
-        duration={16}
-        delay={2}
-      />
-
-      {/* STATIC GOLD AMBIENT LIGHT */}
-      <div className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#c9a24b]/[0.07]" />
-
-      {/* LOGIN CARD */}
       <motion.div
-        initial={
-          reduceMotion ? false : { opacity: 0, y: 25 }
-        }
+        initial={reduceMotion ? false : { opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, ease: "easeOut" }}
-        className="relative z-10 w-full max-w-3xl"
+        className="relative z-10 grid w-full max-w-[1100px] overflow-hidden rounded-[24px] border border-white/10 bg-[#0b100d] shadow-[0_30px_100px_rgba(0,0,0,.55)] md:grid-cols-2 md:rounded-[30px]"
       >
-        {/* GOLD BORDER */}
-        <div className="absolute -inset-[2px] rounded-[34px] bg-gradient-to-br from-[#d8bd7b] via-[#6c501d] to-[#d6a900]" />
+        <LoginVisual />
 
-        {/* GLASS CARD */}
-        <div className="relative overflow-hidden rounded-[32px] border border-[#c9a24b]/40 bg-[#242424]/95 shadow-[0_20px_65px_rgba(0,0,0,.55)] sm:backdrop-blur-sm">
-
-          <div className="mx-auto max-w-lg px-7 py-10 sm:px-14 sm:py-14">
-
-            {/* BRAND */}
-            <div className="mb-7 flex items-center justify-center gap-3">
-              <div className="h-11 w-11 overflow-hidden rounded-full border border-[#d6b66c]/70 bg-white">
-                <img
-                  src="/logo.png"
-                  alt="REMON Academy"
-                  className="h-full w-full object-contain p-1"
-                />
-              </div>
-
-              <div>
-                <p className="text-sm font-bold tracking-[0.12em] text-[#f2d58e]">
-                  REMON ACADEMY
-                </p>
-                <p className="text-[9px] uppercase tracking-[0.3em] text-white/50">
-                  Learn. Grow. Achieve.
-                </p>
-              </div>
+        {/* Login Form Panel */}
+        <section className="flex min-h-[600px] flex-col justify-center bg-[#090e0b] px-6 py-9 sm:px-12 sm:py-12 lg:px-16">
+          {/* Mobile Brand */}
+          <div className="mb-9 flex items-center gap-3 md:hidden">
+            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white">
+              <img
+                src="/logo.png"
+                alt="REMON Academy"
+                className="h-full w-full object-contain p-1"
+              />
             </div>
+            <div>
+              <p className="text-sm font-semibold tracking-wide text-white">
+                REMON Academy
+              </p>
+              <p className="text-[9px] tracking-[0.2em] text-white/45">
+                LEARN. GROW. ACHIEVE.
+              </p>
+            </div>
+          </div>
 
-            {/* HEADING */}
+          <div className="mx-auto w-full max-w-[390px]">
+            {/* Heading */}
             <div className="mb-8 text-center">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#c9a24b]/40 bg-[#c9a24b]/10">
-                <GraduationCap className="h-6 w-6 text-[#e5c77f]" />
-              </div>
-
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.4em] text-[#d8bd7b]">
+              <p className="mb-3 text-[10px] font-medium uppercase tracking-[0.3em] text-emerald-300/70">
                 Welcome Back
               </p>
 
-              <h1 className="font-display text-3xl font-medium tracking-[0.12em] text-[#f2d58e] sm:text-4xl">
-                LOGIN
+              <h1 className="text-3xl font-medium tracking-tight text-white sm:text-4xl">
+                Sign in to REMON
               </h1>
 
-              <p className="mt-3 text-xs text-white/55">
-                Sign in to access your student portal
+              <p className="mt-3 text-sm text-white/45">
+                Access your account and continue learning.
               </p>
             </div>
 
-            {/* ERROR */}
+            {/* Error */}
             {serverError && (
               <div
                 role="alert"
-                className="mb-5 rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+                className="mb-5 rounded-xl border border-red-400/25 bg-red-500/10 px-4 py-3 text-sm text-red-300"
               >
                 {serverError}
               </div>
             )}
 
-            {/* FORM */}
-            <form
-              onSubmit={handleSubmit(onSubmit)}
-              className="space-y-6"
-            >
-              {/* EMAIL / STUDENT ID */}
+            {/* Form */}
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
               <div>
                 <label className="mb-2 block text-xs font-medium text-white/75">
                   Email address or Student ID
@@ -207,7 +219,7 @@ export default function Login() {
                   {...register("identifier")}
                   autoComplete="username"
                   placeholder="Enter your email or Student ID"
-                  className="w-full rounded-xl border border-[#d0ad63]/30 bg-[#c9a24b]/20 px-5 py-3.5 text-sm text-white outline-none transition-colors duration-200 placeholder:text-white/35 focus:border-[#f0ce82] focus:bg-[#c9a24b]/30"
+                  className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.045] px-4 text-sm text-white outline-none transition placeholder:text-white/30 hover:border-white/20 focus:border-emerald-300/60 focus:bg-white/[0.07]"
                 />
 
                 {errors.identifier && (
@@ -217,7 +229,6 @@ export default function Login() {
                 )}
               </div>
 
-              {/* PASSWORD */}
               <div>
                 <label className="mb-2 block text-xs font-medium text-white/75">
                   Password
@@ -229,16 +240,16 @@ export default function Login() {
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     placeholder="Enter your password"
-                    className="w-full rounded-xl border border-[#d0ad63]/30 bg-[#c9a24b]/20 px-5 py-3.5 pr-12 text-sm text-white outline-none transition-colors duration-200 placeholder:text-white/35 focus:border-[#f0ce82] focus:bg-[#c9a24b]/30"
+                    className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.045] px-4 pr-12 text-sm text-white outline-none transition placeholder:text-white/30 hover:border-white/20 focus:border-emerald-300/60 focus:bg-white/[0.07]"
                   />
 
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
+                    onClick={() => setShowPassword((value) => !value)}
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white/60 transition-colors hover:text-[#f2d58e]"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white/40 transition hover:text-emerald-200"
                   >
                     {showPassword ? (
                       <EyeOff className="h-5 w-5" />
@@ -255,56 +266,64 @@ export default function Login() {
                 )}
               </div>
 
-              {/* FORGOT PASSWORD */}
               <div className="flex justify-end">
                 <Link
                   to="/forgot-password"
-                  className="text-xs text-white/60 transition-colors hover:text-[#f2d58e]"
+                  className="text-xs text-white/50 transition hover:text-emerald-200"
                 >
                   Forgot password?
                 </Link>
               </div>
 
-              {/* LOGIN BUTTON */}
               <button
                 type="submit"
                 disabled={loading}
-                className="group mx-auto flex w-full max-w-xs items-center justify-center gap-3 rounded-full bg-gradient-to-r from-[#d5b66f] to-[#b98c43] px-8 py-3.5 text-sm font-semibold uppercase tracking-[0.16em] text-[#17110a] shadow-[0_5px_20px_rgba(201,162,75,.12)] transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-[#101812] transition duration-200 hover:bg-emerald-100 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? "Signing in..." : "Sign In"}
 
                 {!loading && (
-                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 )}
               </button>
             </form>
 
-            {/* REGISTER */}
-            <div className="mt-8 border-t border-white/10 pt-6 text-center">
-              <p className="text-sm text-white/55">
+            {/* Register */}
+            <div className="mt-7 text-center">
+              <p className="text-xs text-white/45">
                 Don't have an account?{" "}
                 <Link
                   to="/register"
-                  className="font-semibold text-[#e5c77f] transition-colors hover:text-white"
+                  className="font-semibold text-emerald-200 transition hover:text-white"
                 >
-                  Register
+                  Create account
                 </Link>
               </p>
             </div>
 
-            {/* ADMIN */}
-            <div className="mt-5 text-center">
-              <Link
-                to="/admin/login"
-                className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40 transition-colors hover:text-[#e5c77f]"
-              >
-                <LockKeyhole className="h-3.5 w-3.5" />
-                Admin Login
-              </Link>
+            {/* Divider */}
+            <div className="my-7 flex items-center gap-4">
+              <div className="h-px flex-1 bg-white/10" />
+              <span className="text-[10px] text-white/25">OR</span>
+              <div className="h-px flex-1 bg-white/10" />
             </div>
 
+            {/* Admin Login */}
+            <Link
+              to="/admin/login"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/10 text-xs font-medium text-white/55 transition hover:border-emerald-300/30 hover:bg-white/[0.04] hover:text-emerald-200"
+            >
+              <LockKeyhole className="h-4 w-4" />
+              Admin Login
+            </Link>
+
+            <p className="mt-8 text-center text-[10px] leading-5 text-white/25">
+              By continuing, you agree to use REMON Academy responsibly.
+              <br />
+              Learn. Grow. Achieve.
+            </p>
           </div>
-        </div>
+        </section>
       </motion.div>
     </main>
   );
