@@ -47,4 +47,11 @@ export const env = {
   smtpPassword: process.env.SMTP_PASSWORD || "",
   smtpFrom:
     process.env.SMTP_FROM || "REMON Academy <ccn1emonislam@gmail.com>",
+
+  // BulkSMSBD
+  smsEnabled: process.env.SMS_ENABLED === "true",
+  smsApiKey: process.env.SMS_API_KEY || "",
+  smsSenderId: process.env.SMS_SENDER_ID || "",
+  smsApiUrl:
+    process.env.SMS_API_URL || "https://bulksmsbd.net/api/smsapi",
 };

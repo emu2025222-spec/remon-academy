@@ -24,7 +24,7 @@ import dashboardRoutes from "./routes/dashboard.routes";
 import examRoutes from "./routes/exam.routes";
 import resultPublicationRoutes from "./routes/resultPublication.routes";
 import enrollmentRoutes from "./routes/enrollment.routes";
-
+import smsRoutes from "./routes/sms.routes";
 import {
   notFoundHandler,
   errorHandler,
@@ -103,6 +103,7 @@ app.use("/api/contact", contactRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/result-publications", resultPublicationRoutes);
+app.use("/api/sms", smsRoutes);
 
 /*
 |--------------------------------------------------------------------------
