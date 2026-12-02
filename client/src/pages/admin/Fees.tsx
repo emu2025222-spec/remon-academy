@@ -81,6 +81,24 @@ interface PaymentRequestStudent {
   group?: string;
 }
 
+interface PaymentAllocation {
+  fee: PaymentRequestFee | string;
+  amount: number;
+}
+
+interface SmsLogItem {
+  _id: string;
+  student?: { fullName?: string; studentId?: string } | string;
+  fee?: { billingMonth?: string } | string;
+  phone: string;
+  amount: number;
+  billingMonth: string;
+  status: "SENDING" | "SENT" | "FAILED";
+  providerResponse?: string;
+  sentAt?: string;
+  createdAt: string;
+}
+
 interface PaymentRequestFee {
   _id: string;
   amount: number;
@@ -106,6 +124,7 @@ interface PaymentRequest {
   reviewedAt?: string;
   student?: PaymentRequestStudent;
   fee?: PaymentRequestFee;
+  allocations?: PaymentAllocation[];
   reviewedBy?: {
     _id: string;
     email?: string;
@@ -336,6 +355,10 @@ export default function AdminFees() {
   const [paymentRequests, setPaymentRequests] =
     useState<PaymentRequest[]>([]);
 
+  const [smsHistory, setSmsHistory] = useState<SmsLogItem[]>([]);
+  const [smsLoading, setSmsLoading] = useState(false);
+  const [smsActionKey, setSmsActionKey] = useState<string | null>(null);
+
   const [
     paymentRequestLoading,
     setPaymentRequestLoading,
@@ -466,6 +489,44 @@ export default function AdminFees() {
       );
     } finally {
       setPaymentRequestLoading(false);
+    }
+  }
+
+  async function loadSmsHistory() {
+    setSmsLoading(true);
+    try {
+      const response = await api.get("/sms/history");
+      const payload = response.data?.data;
+      const list = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : [];
+      setSmsHistory(list);
+    } catch (err) {
+      show(getErrorMessage(err), "error");
+    } finally {
+      setSmsLoading(false);
+    }
+  }
+
+  async function handleSendPaymentSms(request: PaymentRequest, allocation: PaymentAllocation) {
+    const feeId = typeof allocation.fee === "string" ? allocation.fee : allocation.fee?._id;
+    if (!feeId) {
+      show("Fee record ID is missing from this payment allocation.", "error");
+      return;
+    }
+    const studentName = request.student?.fullName || "this student";
+    const month = typeof allocation.fee === "object" ? allocation.fee.billingMonth : undefined;
+    if (!window.confirm(`Send payment confirmation SMS to ${studentName} for ${month ? monthLabel(month) : "this fee month"} (${money(Number(allocation.amount || 0))})?`)) return;
+
+    const key = `${request._id}:${feeId}`;
+    setSmsActionKey(key);
+    try {
+      await api.post("/sms/payment-confirmation", { paymentRequestId: request._id, feeId });
+      show("Payment confirmation SMS submitted successfully.", "success");
+      await loadSmsHistory();
+    } catch (err) {
+      show(getErrorMessage(err), "error");
+      await loadSmsHistory();
+    } finally {
+      setSmsActionKey(null);
     }
   }
 
@@ -620,6 +681,7 @@ export default function AdminFees() {
   useEffect(() => {
     load();
     loadPaymentRequests();
+    loadSmsHistory();
   }, []);
 
   useEffect(() => {
@@ -2002,6 +2064,69 @@ export default function AdminFees() {
             </div>
           </>
         )}
+      </section>
+
+      {/* ===================================================
+          PAYMENT CONFIRMATION SMS
+      =================================================== */}
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-950">
+        <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/80 p-5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900/70">
+          <div>
+            <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white">Payment Confirmation SMS</h2>
+            <p className="mt-1 text-sm text-slate-500">Send manually for an approved payment allocation. SMS is not sent automatically.</p>
+          </div>
+          <button type="button" onClick={loadSmsHistory} disabled={smsLoading} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+            <RefreshCw className={`h-4 w-4 ${smsLoading ? "animate-spin" : ""}`} /> Refresh SMS History
+          </button>
+        </div>
+        <div className="p-5">
+          <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-500">Approved payments — send confirmation</h3>
+          {paymentRequests.filter((request) => request.status === "APPROVED" && Array.isArray(request.allocations) && request.allocations.length > 0).length === 0 ? (
+            <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-900">No approved payment allocations are available in the current payment-request list.</p>
+          ) : (
+            <div className="space-y-3">
+              {paymentRequests.filter((request) => request.status === "APPROVED" && Array.isArray(request.allocations) && request.allocations.length > 0).map((request) => (
+                <div key={request._id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div><p className="font-semibold text-slate-950 dark:text-white">{request.student?.fullName || "Unknown Student"}</p><p className="text-xs text-slate-500">Payment: {money(Number(request.amount || 0))} · TrxID: {request.transactionId}</p></div>
+                    <Badge color="green">APPROVED</Badge>
+                  </div>
+                  <div className="space-y-2">
+                    {request.allocations!.map((allocation, index) => {
+                      const fee = typeof allocation.fee === "object" ? allocation.fee : undefined;
+                      const feeId = typeof allocation.fee === "string" ? allocation.fee : fee?._id;
+                      const key = `${request._id}:${feeId || index}`;
+                      const log = smsHistory.find((item) => {
+                        const logFeeId = typeof item.fee === "string" ? item.fee : (item.fee as any)?._id;
+                        return logFeeId === feeId && (typeof item.student === "string" ? item.student : (item.student as any)?._id) === request.student?._id;
+                      });
+                      return (
+                        <div key={key} className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between dark:bg-slate-900">
+                          <div><p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{fee?.billingMonth ? monthLabel(fee.billingMonth) : "Fee month"}</p><p className="text-xs text-slate-500">Allocated: {money(Number(allocation.amount || 0))}{log ? ` · SMS: ${log.status}` : " · SMS not sent"}</p></div>
+                          <button type="button" disabled={!feeId || !!smsActionKey || log?.status === "SENT" || log?.status === "SENDING"} onClick={() => handleSendPaymentSms(request, allocation)} className="inline-flex items-center justify-center rounded-xl bg-slate-950 px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-slate-950">
+                            {smsActionKey === key ? "Sending..." : log?.status === "SENT" ? "SMS Sent" : log?.status === "SENDING" ? "Sending" : log?.status === "FAILED" ? "Retry SMS" : "Send SMS"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
+            <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-500">SMS History</h3>
+            {smsLoading ? <div className="flex min-h-[80px] items-center justify-center"><Loader /></div> : smsHistory.length === 0 ? <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-900">No SMS history found.</p> : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[650px] text-left">
+                  <thead><tr className="border-b border-slate-200 dark:border-slate-800"><th className="px-3 py-3 text-xs font-bold uppercase text-slate-500">Student</th><th className="px-3 py-3 text-xs font-bold uppercase text-slate-500">Month</th><th className="px-3 py-3 text-xs font-bold uppercase text-slate-500">Amount</th><th className="px-3 py-3 text-xs font-bold uppercase text-slate-500">Status</th><th className="px-3 py-3 text-xs font-bold uppercase text-slate-500">Date</th></tr></thead>
+                  <tbody>{smsHistory.map((log) => { const studentName = typeof log.student === "object" ? log.student?.fullName : undefined; return <tr key={log._id} className="border-b border-slate-100 last:border-0 dark:border-slate-800"><td className="px-3 py-3 text-sm font-medium text-slate-800 dark:text-slate-200">{studentName || log.phone}</td><td className="px-3 py-3 text-sm text-slate-600 dark:text-slate-300">{monthLabel(log.billingMonth || (typeof log.fee === "object" ? log.fee?.billingMonth : undefined))}</td><td className="px-3 py-3 text-sm">{money(Number(log.amount || 0))}</td><td className="px-3 py-3"><Badge color={log.status === "SENT" ? "green" : log.status === "FAILED" ? "red" : "gold"}>{log.status}</Badge></td><td className="px-3 py-3 text-xs text-slate-500">{formatDateTime(log.sentAt || log.createdAt)}</td></tr>; })}</tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
       </section>
 
       {/* ===================================================
