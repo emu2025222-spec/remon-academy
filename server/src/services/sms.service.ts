@@ -1,3 +1,4 @@
+
 import { env } from "../config/env";
 
 interface BulkSmsResult {
@@ -31,7 +32,7 @@ export async function sendBulkSms(
     throw new Error("SMS service is currently disabled.");
   }
 
-  if (!env.smsApiKey || !env.smsSenderId) {
+  if (!env.smsApiKey || !env.smsSenderId || !env.smsApiUrl) {
     throw new Error("BulkSMSBD configuration is incomplete.");
   }
 
@@ -56,19 +57,25 @@ export async function sendBulkSms(
 
   const responseText = await response.text();
 
+  // Provider response logging: API key and phone number are not logged.
+  console.log("[SMS PROVIDER]", {
+    httpStatus: response.status,
+    response: responseText.slice(0, 1000),
+  });
+
   if (!response.ok) {
     throw new Error(
       `BulkSMSBD HTTP ${response.status}: ${responseText.slice(0, 500)}`
     );
   }
 
-  // BulkSMSBD commonly returns a text response.
-  // Treat only a clearly successful provider response as SENT.
-  const normalized = responseText.toLowerCase();
+  const normalized = responseText.trim().toLowerCase();
 
+  // Do not treat every occurrence of "success" or "202" as success.
   const accepted =
-    normalized.includes("success") ||
-    normalized.includes("202") ||
+    normalized === "success" ||
+    normalized.includes('"status":"success"') ||
+    normalized.includes('"status": "success"') ||
     normalized.includes("sms submitted") ||
     normalized.includes("sms sent");
 
