@@ -18,6 +18,7 @@ import {
   Activity,
   ClipboardCheck,
   FileBarChart,
+  Send,
 } from "lucide-react";
 
 import { SidebarLink } from "../layouts/DashboardLayout";
@@ -40,7 +41,6 @@ export const adminLinks: SidebarLink[] = [
   { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/admin/students", label: "Students", icon: Users },
 
-  // Course Enrollment Management
   {
     to: "/admin/enrollments",
     label: "Course Enrollments",
@@ -59,6 +59,9 @@ export const adminLinks: SidebarLink[] = [
   { to: "/admin/assignments", label: "Assignments", icon: ClipboardList },
   { to: "/admin/schedule", label: "Schedule", icon: CalendarDays },
   { to: "/admin/fees", label: "Fees", icon: Wallet },
+
+  // SMS Center
+  { to: "/admin/sms-center", label: "SMS Center", icon: Send },
 
   {
     to: "/admin/online-students",
