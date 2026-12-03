@@ -65,6 +65,8 @@ interface MonthlyStat {
   late: number;
   leave: number;
   percentage: number;
+  target?: number;
+  achieved?: boolean;
 }
 
 function formatDate(value: string) {
@@ -101,9 +103,14 @@ function statusClasses(status: AttendanceStatus) {
 export default function StudentAttendance() {
   const { show } = useToast();
 
+  const [selectedYear, setSelectedYear] = useState(
+    new Date().getFullYear()
+  );
+
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
+
   const [stats, setStats] = useState<AttendanceStats>({
-    year: 2027,
+    year: new Date().getFullYear(),
     total: 0,
     present: 0,
     absent: 0,
@@ -117,46 +124,77 @@ export default function StudentAttendance() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+
     async function loadAttendance() {
       setLoading(true);
 
       try {
-        const response = await api.get("/attendance/my");
+        const response = await api.get("/attendance/my", {
+          params: {
+            year: selectedYear,
+          },
+        });
+
+        if (!active) return;
+
         const data = response.data.data;
 
         setRecords(data.records || []);
-        setStats(data.stats || {
-          year: 2027,
-          total: 0,
-          present: 0,
-          absent: 0,
-          late: 0,
-          leave: 0,
-          percentage: 0,
-          target: 90,
-        });
+
+        setStats(
+          data.stats || {
+            year: selectedYear,
+            total: 0,
+            present: 0,
+            absent: 0,
+            late: 0,
+            leave: 0,
+            percentage: 0,
+            target: 90,
+          }
+        );
 
         setMonthlyStats(data.monthlyStats || []);
       } catch (error) {
-        show(getErrorMessage(error), "error");
+        if (active) {
+          show(getErrorMessage(error), "error");
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     loadAttendance();
-  }, [show]);
 
-  if (loading) return <Loader />;
+    return () => {
+      active = false;
+    };
+  }, [selectedYear, show]);
 
   const legacyRecords = records.filter((record) => !record.session);
-  const sessionRecords = records.filter((record) => Boolean(record.session));
+
+  const sessionRecords = records.filter((record) => {
+    if (!record.session) return false;
+
+    if (typeof record.session === "object") {
+      return record.session.year === selectedYear;
+    }
+
+    // Session ID is not populated: the backend response should populate it.
+    return false;
+  });
 
   const progress = Math.min(100, Math.max(0, stats.percentage));
   const targetReached = stats.percentage >= stats.target;
 
+  if (loading) return <Loader />;
+
   return (
     <div className="space-y-8">
+      {/* PAGE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-3 flex items-center gap-2">
@@ -174,18 +212,44 @@ export default function StudentAttendance() {
           </h1>
 
           <p className="mt-2 text-sm text-slate-500">
-            Your 2027 class attendance and monthly performance.
+            View your attendance and monthly performance by academic year.
           </p>
         </div>
 
+        {/* YEAR SELECTOR */}
         <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <CalendarDays className="h-5 w-5 text-brand-gold" />
 
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <label
+              htmlFor="attendance-year"
+              className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+            >
               Academic Year
-            </p>
-            <p className="font-semibold text-brand-navyDark">2027</p>
+            </label>
+
+            <input
+              id="attendance-year"
+              type="number"
+              min={2000}
+              max={2100}
+              value={selectedYear}
+              onChange={(event) => {
+                const value = Number(event.target.value);
+
+                if (
+                  event.target.value === "" ||
+                  (Number.isInteger(value) &&
+                    value >= 2000 &&
+                    value <= 2100)
+                ) {
+                  setSelectedYear(
+                    event.target.value === "" ? selectedYear : value
+                  );
+                }
+              }}
+              className="mt-1 w-24 border-0 bg-transparent p-0 font-semibold text-brand-navyDark outline-none focus:ring-0"
+            />
           </div>
         </div>
       </div>
@@ -275,6 +339,7 @@ export default function StudentAttendance() {
           <p className="font-display text-4xl font-bold text-brand-navyDark">
             {stats.percentage}%
           </p>
+
           <p className="text-sm font-semibold text-slate-500">
             Target: {stats.target}%
           </p>
@@ -297,12 +362,15 @@ export default function StudentAttendance() {
       {/* STATUS SUMMARY */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { title: "Present", value: stats.present, color: "green" },
-          { title: "Absent", value: stats.absent, color: "red" },
-          { title: "Late", value: stats.late, color: "amber" },
-          { title: "Leave", value: stats.leave, color: "blue" },
+          { title: "Present", value: stats.present },
+          { title: "Absent", value: stats.absent },
+          { title: "Late", value: stats.late },
+          { title: "Leave", value: stats.leave },
         ].map((item) => (
-          <div key={item.title} className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div
+            key={item.title}
+            className="rounded-2xl border border-slate-200 bg-white p-5"
+          >
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               {item.title}
             </p>
@@ -325,7 +393,7 @@ export default function StudentAttendance() {
             </h2>
 
             <p className="mt-1 text-xs text-slate-400">
-              Month-by-month attendance performance.
+              {selectedYear} month-by-month attendance performance.
             </p>
           </div>
         </div>
@@ -333,8 +401,9 @@ export default function StudentAttendance() {
         {monthlyStats.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center">
             <CalendarDays className="mx-auto h-8 w-8 text-slate-300" />
+
             <p className="mt-3 text-sm text-slate-400">
-              No monthly attendance data available yet.
+              No monthly attendance data available for {selectedYear}.
             </p>
           </div>
         ) : (
@@ -388,22 +457,30 @@ export default function StudentAttendance() {
 
                   <div className="mt-4 grid grid-cols-4 gap-2">
                     <div className="rounded-xl bg-green-50 p-3 text-center">
-                      <p className="font-bold text-green-700">{month.present}</p>
+                      <p className="font-bold text-green-700">
+                        {month.present}
+                      </p>
                       <p className="text-[10px] text-green-600">Present</p>
                     </div>
 
                     <div className="rounded-xl bg-red-50 p-3 text-center">
-                      <p className="font-bold text-red-700">{month.absent}</p>
+                      <p className="font-bold text-red-700">
+                        {month.absent}
+                      </p>
                       <p className="text-[10px] text-red-600">Absent</p>
                     </div>
 
                     <div className="rounded-xl bg-amber-50 p-3 text-center">
-                      <p className="font-bold text-amber-700">{month.late}</p>
+                      <p className="font-bold text-amber-700">
+                        {month.late}
+                      </p>
                       <p className="text-[10px] text-amber-600">Late</p>
                     </div>
 
                     <div className="rounded-xl bg-blue-50 p-3 text-center">
-                      <p className="font-bold text-blue-700">{month.leave}</p>
+                      <p className="font-bold text-blue-700">
+                        {month.leave}
+                      </p>
                       <p className="text-[10px] text-blue-600">Leave</p>
                     </div>
                   </div>
@@ -414,7 +491,7 @@ export default function StudentAttendance() {
         )}
       </section>
 
-      {/* 2027 SESSION HISTORY */}
+      {/* SESSION HISTORY */}
       <section className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-6 py-6">
           <div className="flex items-center gap-3">
@@ -422,11 +499,11 @@ export default function StudentAttendance() {
 
             <div>
               <h2 className="font-display text-xl font-semibold text-brand-navyDark">
-                2027 Attendance History
+                {selectedYear} Attendance History
               </h2>
 
               <p className="mt-1 text-xs text-slate-400">
-                Your recorded session attendance.
+                Your recorded session attendance for {selectedYear}.
               </p>
             </div>
           </div>
@@ -435,8 +512,9 @@ export default function StudentAttendance() {
         {sessionRecords.length === 0 ? (
           <div className="p-10 text-center">
             <CalendarDays className="mx-auto h-8 w-8 text-slate-300" />
+
             <p className="mt-3 text-sm text-slate-400">
-              No session attendance records yet.
+              No session attendance records for {selectedYear}.
             </p>
           </div>
         ) : (
@@ -458,8 +536,13 @@ export default function StudentAttendance() {
                       : null;
 
                   return (
-                    <tr key={record._id} className="border-t border-slate-100">
-                      <td className="px-5 py-4">{formatDate(record.date)}</td>
+                    <tr
+                      key={record._id}
+                      className="border-t border-slate-100"
+                    >
+                      <td className="px-5 py-4">
+                        {formatDate(record.date)}
+                      </td>
 
                       <td className="px-5 py-4">
                         <p className="font-medium text-brand-navyDark">
@@ -474,7 +557,11 @@ export default function StudentAttendance() {
                       </td>
 
                       <td className="px-5 py-4">
-                        <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusClasses(record.status)}`}>
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${statusClasses(
+                            record.status
+                          )}`}
+                        >
                           {record.status}
                         </span>
                       </td>
@@ -500,7 +587,7 @@ export default function StudentAttendance() {
                 </h2>
 
                 <p className="mt-1 text-xs text-slate-400">
-                  Older records saved before the 2027 session system.
+                  Older records saved before the session-based attendance system.
                 </p>
               </div>
             </div>
@@ -524,8 +611,13 @@ export default function StudentAttendance() {
                       : null;
 
                   return (
-                    <tr key={record._id} className="border-t border-slate-100">
-                      <td className="px-5 py-4">{formatDate(record.date)}</td>
+                    <tr
+                      key={record._id}
+                      className="border-t border-slate-100"
+                    >
+                      <td className="px-5 py-4">
+                        {formatDate(record.date)}
+                      </td>
 
                       <td className="px-5 py-4">
                         {course?.title || "-"}
@@ -557,7 +649,8 @@ export default function StudentAttendance() {
           </p>
 
           <p className="mt-1 text-xs text-slate-500">
-            These older records are preserved separately and are not included in the 2027 percentage.
+            These older records are preserved separately and are not included
+            in the {selectedYear} attendance percentage.
           </p>
         </div>
       )}

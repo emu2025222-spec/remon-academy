@@ -7,12 +7,29 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { success } from "../utils/apiResponse";
 import { ApiError } from "../utils/ApiError";
 
-const YEAR = 2027;
 const TARGET = 90;
+const DEFAULT_YEAR = new Date().getFullYear();
 
 const STATUSES = ["PRESENT", "ABSENT", "LATE", "LEAVE"] as const;
 
 type AttendanceStatus = (typeof STATUSES)[number];
+
+function getSelectedYear(
+  value: unknown,
+  fallback = DEFAULT_YEAR
+): number {
+  if (value === undefined || value === null || value === "") {
+    return fallback;
+  }
+
+  const year = Number(value);
+
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+    throw new ApiError(400, "Year must be between 2000 and 2100");
+  }
+
+  return year;
+}
 
 function dayStart(value: string | Date) {
   const date = new Date(value);
@@ -41,11 +58,12 @@ function getMonthKey(value: string | Date) {
 }
 
 /**
- * Admin: create one or more planned sessions.
- * Body: { course, dates: ["2027-01-05", ...], title? }
+ * Admin: create planned sessions.
+ * Body: { course, year, dates: ["2028-01-05"], title? }
  */
 export const createClassSessions = asyncHandler(async (req, res) => {
   const { course, dates, title } = req.body;
+  const selectedYear = getSelectedYear(req.body.year);
 
   if (!Types.ObjectId.isValid(course)) {
     throw new ApiError(400, "Valid course is required");
@@ -58,13 +76,16 @@ export const createClassSessions = asyncHandler(async (req, res) => {
   const sessions = dates.map((value: string) => {
     const date = dayStart(value);
 
-    if (date.getFullYear() !== YEAR) {
-      throw new ApiError(400, `Session dates must be in ${YEAR}`);
+    if (date.getFullYear() !== selectedYear) {
+      throw new ApiError(
+        400,
+        `Session dates must be in ${selectedYear}`
+      );
     }
 
     return {
       course,
-      year: YEAR,
+      year: selectedYear,
       date,
       title: typeof title === "string" ? title.trim() : "",
       status: "PLANNED" as const,
@@ -80,11 +101,13 @@ export const createClassSessions = asyncHandler(async (req, res) => {
 
 /**
  * Admin: list sessions.
- * Optional query: course, month=YYYY-MM, year.
+ * Query: course, month=YYYY-MM, year.
  */
 export const listClassSessions = asyncHandler(async (req, res) => {
+  const selectedYear = getSelectedYear(req.query.year);
+
   const filter: Record<string, unknown> = {
-    year: Number(req.query.year) || YEAR,
+    year: selectedYear,
   };
 
   if (req.query.course) {
@@ -94,12 +117,20 @@ export const listClassSessions = asyncHandler(async (req, res) => {
   if (typeof req.query.month === "string") {
     const [year, month] = req.query.month.split("-").map(Number);
 
-    if (year && month >= 1 && month <= 12) {
-      filter.date = {
-        $gte: new Date(year, month - 1, 1),
-        $lt: new Date(year, month, 1),
-      };
+    if (
+      !Number.isInteger(year) ||
+      !Number.isInteger(month) ||
+      year !== selectedYear ||
+      month < 1 ||
+      month > 12
+    ) {
+      throw new ApiError(400, "Invalid month or year");
     }
+
+    filter.date = {
+      $gte: new Date(year, month - 1, 1),
+      $lt: new Date(year, month, 1),
+    };
   }
 
   const sessions = await ClassSession.find(filter)
@@ -148,7 +179,10 @@ export const bulkMarkAttendance = asyncHandler(async (req, res) => {
       const studentId = String(record.student);
 
       if (seenStudents.has(studentId)) {
-        throw new ApiError(400, "Duplicate student in attendance records");
+        throw new ApiError(
+          400,
+          "Duplicate student in attendance records"
+        );
       }
 
       seenStudents.add(studentId);
@@ -200,7 +234,7 @@ export const bulkMarkAttendance = asyncHandler(async (req, res) => {
 
 /**
  * Admin: list attendance records, including legacy records.
- * Optional query: course, student, date.
+ * Query: course, student, date, year.
  */
 export const listAttendance = asyncHandler(async (req, res) => {
   const filter: Record<string, unknown> = {};
@@ -217,6 +251,18 @@ export const listAttendance = asyncHandler(async (req, res) => {
     filter.date = {
       $gte: dayStart(req.query.date),
       $lte: dayEnd(req.query.date),
+    };
+  }
+
+  if (req.query.year !== undefined) {
+    const selectedYear = getSelectedYear(req.query.year);
+
+    filter.date = {
+      ...(typeof filter.date === "object" && filter.date !== null
+        ? filter.date
+        : {}),
+      $gte: new Date(selectedYear, 0, 1),
+      $lt: new Date(selectedYear + 1, 0, 1),
     };
   }
 
@@ -243,9 +289,8 @@ export const deleteAttendance = asyncHandler(async (req, res) => {
 });
 
 /**
- * Student: legacy summary plus 2027 session-based summary.
+ * Student: selected-year attendance summary.
  *
- * Monthly attendance:
  * PRESENT = 1
  * LATE = 0.5
  * ABSENT = 0
@@ -254,6 +299,8 @@ export const deleteAttendance = asyncHandler(async (req, res) => {
  * Missing attendance for a held session is counted as ABSENT.
  */
 export const myAttendanceSummary = asyncHandler(async (req, res) => {
+  const selectedYear = getSelectedYear(req.query.year);
+
   const studentId = (
     req as typeof req & {
       user?: {
@@ -281,12 +328,12 @@ export const myAttendanceSummary = asyncHandler(async (req, res) => {
 
   const legacy = records.filter((record) => !record.session);
 
-  const sessionRecords = records.filter((record) => {
-    return Boolean(record.session);
-  });
+  const sessionRecords = records.filter((record) =>
+    Boolean(record.session)
+  );
 
   const heldSessions = await ClassSession.find({
-    year: YEAR,
+    year: selectedYear,
     status: "HELD",
     course: {
       $in: student.courses || [],
@@ -317,7 +364,7 @@ export const myAttendanceSummary = asyncHandler(async (req, res) => {
   >();
 
   const stats = {
-    year: YEAR,
+    year: selectedYear,
     total: 0,
     present: 0,
     absent: 0,
@@ -342,7 +389,6 @@ export const myAttendanceSummary = asyncHandler(async (req, res) => {
     }
 
     const monthStats = monthlyMap.get(monthKey)!;
-
     const record = sessionRecordMap.get(String(session._id));
     const status = (record?.status || "ABSENT") as AttendanceStatus;
 
@@ -381,19 +427,20 @@ export const myAttendanceSummary = asyncHandler(async (req, res) => {
     );
   };
 
-  stats.percentage = calculatePercentage({
-    ...stats,
-    total: stats.total,
-  });
+  stats.percentage = calculatePercentage(stats);
 
   const monthlyStats = Array.from(monthlyMap.entries())
-    .map(([month, item]) => ({
-      month,
-      ...item,
-      percentage: calculatePercentage(item),
-      target: TARGET,
-      achieved: calculatePercentage(item) >= TARGET,
-    }))
+    .map(([month, item]) => {
+      const percentage = calculatePercentage(item);
+
+      return {
+        month,
+        ...item,
+        percentage,
+        target: TARGET,
+        achieved: percentage >= TARGET,
+      };
+    })
     .sort((a, b) => a.month.localeCompare(b.month));
 
   const legacyPresent = legacy.filter(
