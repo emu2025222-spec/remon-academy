@@ -1,451 +1,425 @@
-import { Request, Response } from "express";
-import {
-  Attendance,
-  AttendanceStatus,
-} from "../models/Attendance";
+
+import { Types } from "mongoose";
+import { Attendance } from "../models/Attendance";
+import { ClassSession } from "../models/ClassSession";
 import { Student } from "../models/Student";
 import { asyncHandler } from "../utils/asyncHandler";
 import { success } from "../utils/apiResponse";
 import { ApiError } from "../utils/ApiError";
 
-export const listAttendance =
-  asyncHandler(
-    async (
-      req: Request,
-      res: Response
-    ) => {
-      const {
-        course,
-        date,
-        student,
-      } = req.query;
+const YEAR = 2027;
+const TARGET = 90;
 
-      const filter: Record<
-        string,
-        unknown
-      > = {};
+const STATUSES = ["PRESENT", "ABSENT", "LATE", "LEAVE"] as const;
 
-      if (course) {
-        filter.course = course;
-      }
+type AttendanceStatus = (typeof STATUSES)[number];
 
-      if (student) {
-        filter.student = student;
-      }
+function dayStart(value: string | Date) {
+  const date = new Date(value);
 
-      if (date) {
-        const start = new Date(
-          date as string
-        );
+  if (Number.isNaN(date.getTime())) {
+    throw new ApiError(400, "Invalid date");
+  }
 
-        start.setHours(
-          0,
-          0,
-          0,
-          0
-        );
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
 
-        const end = new Date(
-          start
-        );
+function dayEnd(value: string | Date) {
+  const date = dayStart(value);
+  date.setHours(23, 59, 59, 999);
+  return date;
+}
 
-        end.setHours(
-          23,
-          59,
-          59,
-          999
-        );
+function getMonthKey(value: string | Date) {
+  const date = new Date(value);
 
-        filter.date = {
-          $gte: start,
-          $lte: end,
-        };
-      }
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
 
-      const records =
-        await Attendance.find(
-          filter
-        )
-          .populate(
-            "student",
-            "fullName studentId"
-          )
-          .populate(
-            "course",
-            "title subject classLevel"
-          )
-          .sort("-date");
+  return `${year}-${month}`;
+}
 
-      return success(
-        res,
-        records
-      );
+/**
+ * Admin: create one or more planned sessions.
+ * Body: { course, dates: ["2027-01-05", ...], title? }
+ */
+export const createClassSessions = asyncHandler(async (req, res) => {
+  const { course, dates, title } = req.body;
+
+  if (!Types.ObjectId.isValid(course)) {
+    throw new ApiError(400, "Valid course is required");
+  }
+
+  if (!Array.isArray(dates) || dates.length === 0) {
+    throw new ApiError(400, "Provide at least one session date");
+  }
+
+  const sessions = dates.map((value: string) => {
+    const date = dayStart(value);
+
+    if (date.getFullYear() !== YEAR) {
+      throw new ApiError(400, `Session dates must be in ${YEAR}`);
     }
-  );
 
-// Bulk submit:
-// [{ student, status }]
-// course + date come from body
-export const bulkMarkAttendance =
-  asyncHandler(
-    async (
-      req: Request,
-      res: Response
-    ) => {
-      const {
-        course,
-        date,
-        records,
-      } = req.body as {
-        course: string;
-        date: string;
-        records: {
-          student: string;
-          status: AttendanceStatus;
-        }[];
+    return {
+      course,
+      year: YEAR,
+      date,
+      title: typeof title === "string" ? title.trim() : "",
+      status: "PLANNED" as const,
+    };
+  });
+
+  const created = await ClassSession.insertMany(sessions, {
+    ordered: true,
+  });
+
+  return success(res, created, "Class sessions created", 201);
+});
+
+/**
+ * Admin: list sessions.
+ * Optional query: course, month=YYYY-MM, year.
+ */
+export const listClassSessions = asyncHandler(async (req, res) => {
+  const filter: Record<string, unknown> = {
+    year: Number(req.query.year) || YEAR,
+  };
+
+  if (req.query.course) {
+    filter.course = req.query.course;
+  }
+
+  if (typeof req.query.month === "string") {
+    const [year, month] = req.query.month.split("-").map(Number);
+
+    if (year && month >= 1 && month <= 12) {
+      filter.date = {
+        $gte: new Date(year, month - 1, 1),
+        $lt: new Date(year, month, 1),
       };
-
-      if (
-        !course ||
-        !date ||
-        !Array.isArray(
-          records
-        ) ||
-        records.length === 0
-      ) {
-        throw new ApiError(
-          422,
-          "course, date, and a non-empty records array are required"
-        );
-      }
-
-      const validStatuses: AttendanceStatus[] =
-        [
-          "PRESENT",
-          "ABSENT",
-          "LATE",
-        ];
-
-      for (const r of records) {
-        if (
-          !r.student ||
-          !validStatuses.includes(
-            r.status
-          )
-        ) {
-          throw new ApiError(
-            422,
-            `Invalid attendance record: ${JSON.stringify(
-              r
-            )}`
-          );
-        }
-      }
-
-      const day = new Date(
-        date
-      );
-
-      day.setHours(
-        0,
-        0,
-        0,
-        0
-      );
-
-      /*
-       * Attendance remains course-specific.
-       *
-       * This means a student can have:
-       *
-       * Physics   → Present
-       * Chemistry → Absent
-       * Biology   → Late
-       *
-       * on the same date.
-       */
-
-      type BulkOp =
-        Parameters<
-          typeof Attendance.bulkWrite
-        >[0][number];
-
-      const ops: BulkOp[] =
-        records.map(
-          (r) => ({
-            updateOne: {
-              filter: {
-                student:
-                  r.student,
-                course,
-                date: day,
-              },
-
-              update: {
-                $set: {
-                  status:
-                    r.status,
-                },
-              },
-
-              upsert: true,
-            },
-          })
-        );
-
-      await Attendance.bulkWrite(
-        ops
-      );
-
-      const saved =
-        await Attendance.find({
-          course,
-          date: day,
-        })
-          .populate(
-            "student",
-            "fullName studentId"
-          )
-          .populate(
-            "course",
-            "title subject classLevel"
-          );
-
-      return success(
-        res,
-        saved,
-        "Attendance saved successfully"
-      );
     }
-  );
+  }
 
-export const deleteAttendance =
-  asyncHandler(
-    async (
-      req: Request,
-      res: Response
-    ) => {
-      const record =
-        await Attendance.findByIdAndDelete(
-          req.params.id
-        );
+  const sessions = await ClassSession.find(filter)
+    .populate("course", "title subject classLevel")
+    .sort({ date: 1 });
 
-      if (!record) {
+  return success(res, sessions);
+});
+
+/**
+ * Admin: mark attendance for a session.
+ * Body: { sessionId, records: [{ student, status }] }
+ */
+export const bulkMarkAttendance = asyncHandler(async (req, res) => {
+  const { sessionId, records } = req.body;
+
+  if (!Types.ObjectId.isValid(sessionId)) {
+    throw new ApiError(400, "Valid sessionId is required");
+  }
+
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new ApiError(400, "Attendance records are required");
+  }
+
+  const session = await ClassSession.findById(sessionId);
+
+  if (!session) {
+    throw new ApiError(404, "Class session not found");
+  }
+
+  if (session.status === "CANCELLED") {
+    throw new ApiError(
+      400,
+      "Cannot mark attendance for a cancelled session"
+    );
+  }
+
+  const seenStudents = new Set<string>();
+
+  const ops = records.map(
+    (record: { student: string; status: string }) => {
+      if (!Types.ObjectId.isValid(record.student)) {
+        throw new ApiError(400, "Invalid student ID");
+      }
+
+      const studentId = String(record.student);
+
+      if (seenStudents.has(studentId)) {
+        throw new ApiError(400, "Duplicate student in attendance records");
+      }
+
+      seenStudents.add(studentId);
+
+      const status = record.status as AttendanceStatus;
+
+      if (!STATUSES.includes(status)) {
         throw new ApiError(
-          404,
-          "Attendance record not found"
+          400,
+          `Invalid attendance status: ${record.status}`
         );
       }
 
-      return success(
-        res,
-        {},
-        "Attendance record deleted"
-      );
-    }
-  );
-
-// Student's own attendance summary.
-//
-// studentDocId is the Student document's _id.
-export const myAttendanceSummary =
-  asyncHandler(
-    async (
-      req: Request,
-      res: Response
-    ) => {
-      const studentDocId =
-        req.params.studentDocId;
-
-      /*
-       * Verify student exists.
-       */
-      const student =
-        await Student.findById(
-          studentDocId
-        );
-
-      if (!student) {
-        throw new ApiError(
-          404,
-          "Student not found"
-        );
-      }
-
-      /*
-       * Get ALL attendance records
-       * belonging to this student.
-       *
-       * Each record already contains
-       * its own course, so attendance
-       * from multiple courses is supported.
-       */
-      const records =
-        await Attendance.find({
-          student:
-            studentDocId,
-        })
-          .populate(
-            "course",
-            "title subject classLevel"
-          )
-          .sort("-date");
-
-      const total =
-        records.length;
-
-      const present =
-        records.filter(
-          (r) =>
-            r.status ===
-            "PRESENT"
-        ).length;
-
-      const absent =
-        records.filter(
-          (r) =>
-            r.status ===
-            "ABSENT"
-        ).length;
-
-      const late =
-        records.filter(
-          (r) =>
-            r.status ===
-            "LATE"
-        ).length;
-
-      /*
-       * Late counts as half-present.
-       */
-      const percentage =
-        total
-          ? Math.round(
-              ((present +
-                late * 0.5) /
-                total) *
-                100
-            )
-          : 0;
-
-      /*
-       * Course-wise attendance
-       * summary for students enrolled
-       * in multiple courses.
-       */
-      const courseMap =
-        new Map<
-          string,
-          {
-            course: unknown;
-            total: number;
-            present: number;
-            absent: number;
-            late: number;
-            percentage: number;
-          }
-        >();
-
-      for (const record of records) {
-        const populatedCourse =
-          record.course;
-
-        const courseId =
-          populatedCourse &&
-          typeof populatedCourse ===
-            "object" &&
-          "_id" in
-            populatedCourse
-            ? String(
-                (
-                  populatedCourse as {
-                    _id: unknown;
-                  }
-                )._id
-              )
-            : String(
-                populatedCourse
-              );
-
-        if (
-          !courseMap.has(
-            courseId
-          )
-        ) {
-          courseMap.set(
-            courseId,
-            {
-              course:
-                populatedCourse,
-              total: 0,
-              present: 0,
-              absent: 0,
-              late: 0,
-              percentage: 0,
-            }
-          );
-        }
-
-        const stats =
-          courseMap.get(
-            courseId
-          )!;
-
-        stats.total += 1;
-
-        if (
-          record.status ===
-          "PRESENT"
-        ) {
-          stats.present += 1;
-        }
-
-        if (
-          record.status ===
-          "ABSENT"
-        ) {
-          stats.absent += 1;
-        }
-
-        if (
-          record.status ===
-          "LATE"
-        ) {
-          stats.late += 1;
-        }
-
-        stats.percentage =
-          stats.total
-            ? Math.round(
-                ((stats.present +
-                  stats.late *
-                    0.5) /
-                  stats.total) *
-                  100
-              )
-            : 0;
-      }
-
-      const courseStats =
-        Array.from(
-          courseMap.values()
-        );
-
-      return success(
-        res,
-        {
-          records,
-
-          stats: {
-            total,
-            present,
-            absent,
-            late,
-            percentage,
+      return {
+        updateOne: {
+          filter: {
+            student: record.student,
+            session: session._id,
           },
-
-          courseStats,
-        }
-      );
+          update: {
+            $set: {
+              student: record.student,
+              course: session.course,
+              date: session.date,
+              session: session._id,
+              status,
+            },
+          },
+          upsert: true,
+        },
+      };
     }
   );
+
+  await Attendance.bulkWrite(ops);
+
+  session.status = "HELD";
+  await session.save();
+
+  const saved = await Attendance.find({
+    session: session._id,
+  })
+    .populate("student", "fullName studentId")
+    .populate("course", "title subject classLevel")
+    .sort({ date: 1 });
+
+  return success(res, saved, "Attendance saved");
+});
+
+/**
+ * Admin: list attendance records, including legacy records.
+ * Optional query: course, student, date.
+ */
+export const listAttendance = asyncHandler(async (req, res) => {
+  const filter: Record<string, unknown> = {};
+
+  if (req.query.course) {
+    filter.course = req.query.course;
+  }
+
+  if (req.query.student) {
+    filter.student = req.query.student;
+  }
+
+  if (typeof req.query.date === "string") {
+    filter.date = {
+      $gte: dayStart(req.query.date),
+      $lte: dayEnd(req.query.date),
+    };
+  }
+
+  const records = await Attendance.find(filter)
+    .populate("student", "fullName studentId")
+    .populate("course", "title subject classLevel")
+    .populate("session", "year title status date")
+    .sort({ date: -1 });
+
+  return success(res, records);
+});
+
+/**
+ * Admin: delete an attendance record.
+ */
+export const deleteAttendance = asyncHandler(async (req, res) => {
+  const deleted = await Attendance.findByIdAndDelete(req.params.id);
+
+  if (!deleted) {
+    throw new ApiError(404, "Attendance record not found");
+  }
+
+  return success(res, deleted, "Attendance deleted");
+});
+
+/**
+ * Student: legacy summary plus 2027 session-based summary.
+ *
+ * Monthly attendance:
+ * PRESENT = 1
+ * LATE = 0.5
+ * ABSENT = 0
+ * LEAVE = excluded from percentage
+ *
+ * Missing attendance for a held session is counted as ABSENT.
+ */
+export const myAttendanceSummary = asyncHandler(async (req, res) => {
+  const studentId = (
+    req as typeof req & {
+      user?: {
+        student?: Types.ObjectId | string;
+      };
+    }
+  ).user?.student;
+
+  if (!studentId || !Types.ObjectId.isValid(String(studentId))) {
+    throw new ApiError(400, "Student account is not linked");
+  }
+
+  const student = await Student.findById(studentId);
+
+  if (!student) {
+    throw new ApiError(404, "Student not found");
+  }
+
+  const records = await Attendance.find({
+    student: student._id,
+  })
+    .populate("course", "title subject classLevel")
+    .populate("session", "year title status date")
+    .sort({ date: -1 });
+
+  const legacy = records.filter((record) => !record.session);
+
+  const sessionRecords = records.filter((record) => {
+    return Boolean(record.session);
+  });
+
+  const heldSessions = await ClassSession.find({
+    year: YEAR,
+    status: "HELD",
+    course: {
+      $in: student.courses || [],
+    },
+  }).populate("course", "title subject classLevel");
+
+  const sessionRecordMap = new Map(
+    sessionRecords.map((record) => [
+      String(
+        typeof record.session === "object"
+          ? (record.session as any)._id
+          : record.session
+      ),
+      record,
+    ])
+  );
+
+  const monthlyMap = new Map<
+    string,
+    {
+      total: number;
+      present: number;
+      absent: number;
+      late: number;
+      leave: number;
+      percentage: number;
+    }
+  >();
+
+  const stats = {
+    year: YEAR,
+    total: 0,
+    present: 0,
+    absent: 0,
+    late: 0,
+    leave: 0,
+    percentage: 0,
+    target: TARGET,
+  };
+
+  for (const session of heldSessions) {
+    const monthKey = getMonthKey(session.date);
+
+    if (!monthlyMap.has(monthKey)) {
+      monthlyMap.set(monthKey, {
+        total: 0,
+        present: 0,
+        absent: 0,
+        late: 0,
+        leave: 0,
+        percentage: 0,
+      });
+    }
+
+    const monthStats = monthlyMap.get(monthKey)!;
+
+    const record = sessionRecordMap.get(String(session._id));
+    const status = (record?.status || "ABSENT") as AttendanceStatus;
+
+    stats.total++;
+    monthStats.total++;
+
+    if (status === "PRESENT") {
+      stats.present++;
+      monthStats.present++;
+    } else if (status === "ABSENT") {
+      stats.absent++;
+      monthStats.absent++;
+    } else if (status === "LATE") {
+      stats.late++;
+      monthStats.late++;
+    } else if (status === "LEAVE") {
+      stats.leave++;
+      monthStats.leave++;
+    }
+  }
+
+  const calculatePercentage = (item: {
+    present: number;
+    late: number;
+    total: number;
+    leave: number;
+  }) => {
+    const eligible = item.total - item.leave;
+
+    if (eligible <= 0) {
+      return 0;
+    }
+
+    return Math.round(
+      ((item.present + item.late * 0.5) / eligible) * 100
+    );
+  };
+
+  stats.percentage = calculatePercentage({
+    ...stats,
+    total: stats.total,
+  });
+
+  const monthlyStats = Array.from(monthlyMap.entries())
+    .map(([month, item]) => ({
+      month,
+      ...item,
+      percentage: calculatePercentage(item),
+      target: TARGET,
+      achieved: calculatePercentage(item) >= TARGET,
+    }))
+    .sort((a, b) => a.month.localeCompare(b.month));
+
+  const legacyPresent = legacy.filter(
+    (record) => record.status === "PRESENT"
+  ).length;
+
+  const legacyAbsent = legacy.filter(
+    (record) => record.status === "ABSENT"
+  ).length;
+
+  const legacyLate = legacy.filter(
+    (record) => record.status === "LATE"
+  ).length;
+
+  return success(res, {
+    records,
+    stats: {
+      ...stats,
+      legacy: {
+        total: legacy.length,
+        present: legacyPresent,
+        absent: legacyAbsent,
+        late: legacyLate,
+      },
+    },
+    monthlyStats,
+    courseStats: [],
+  });
+});
