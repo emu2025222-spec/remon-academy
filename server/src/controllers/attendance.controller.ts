@@ -31,7 +31,7 @@ function getSelectedYear(
   return year;
 }
 
-function dayStart(value: string | Date) {
+function dayStart(value: string | Date): Date {
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
@@ -42,13 +42,13 @@ function dayStart(value: string | Date) {
   return date;
 }
 
-function dayEnd(value: string | Date) {
+function dayEnd(value: string | Date): Date {
   const date = dayStart(value);
   date.setHours(23, 59, 59, 999);
   return date;
 }
 
-function getMonthKey(value: string | Date) {
+function getMonthKey(value: string | Date): string {
   const date = new Date(value);
 
   const year = date.getFullYear();
@@ -58,14 +58,67 @@ function getMonthKey(value: string | Date) {
 }
 
 /**
- * Admin: create planned sessions.
- * Body: { course, year, dates: ["2028-01-05"], title? }
+ * Get the logged-in user's ID.
+ * Supports common authentication middleware formats.
+ */
+function getAuthenticatedUserId(req: any): string {
+  const authUser = req.user;
+
+  const userId =
+    authUser?._id ||
+    authUser?.id ||
+    authUser?.userId;
+
+  if (!userId || !Types.ObjectId.isValid(String(userId))) {
+    throw new ApiError(401, "Invalid logged-in user");
+  }
+
+  return String(userId);
+}
+
+/**
+ * Find student profile using Student.user -> User._id.
+ */
+async function getLoggedInStudent(req: any) {
+  const userId = getAuthenticatedUserId(req);
+
+  const student = await Student.findOne({
+    user: new Types.ObjectId(userId),
+  });
+
+  if (!student) {
+    throw new ApiError(
+      404,
+      "Student profile is not linked to this account"
+    );
+  }
+
+  if (!student.isActive) {
+    throw new ApiError(403, "Student account is inactive");
+  }
+
+  return student;
+}
+
+/**
+ * Admin: create planned class sessions.
+ *
+ * Body:
+ * {
+ *   course,
+ *   year,
+ *   dates: ["2028-01-05"],
+ *   title?
+ * }
  */
 export const createClassSessions = asyncHandler(async (req, res) => {
   const { course, dates, title } = req.body;
   const selectedYear = getSelectedYear(req.body.year);
 
-  if (!Types.ObjectId.isValid(course)) {
+  if (
+    !course ||
+    !Types.ObjectId.isValid(String(course))
+  ) {
     throw new ApiError(400, "Valid course is required");
   }
 
@@ -100,8 +153,10 @@ export const createClassSessions = asyncHandler(async (req, res) => {
 });
 
 /**
- * Admin: list sessions.
- * Query: course, month=YYYY-MM, year.
+ * Admin: list class sessions.
+ *
+ * Query:
+ * course, month=YYYY-MM, year
  */
 export const listClassSessions = asyncHandler(async (req, res) => {
   const selectedYear = getSelectedYear(req.query.year);
@@ -142,12 +197,17 @@ export const listClassSessions = asyncHandler(async (req, res) => {
 
 /**
  * Admin: mark attendance for a session.
- * Body: { sessionId, records: [{ student, status }] }
+ *
+ * Body:
+ * {
+ *   sessionId,
+ *   records: [{ student, status }]
+ * }
  */
 export const bulkMarkAttendance = asyncHandler(async (req, res) => {
   const { sessionId, records } = req.body;
 
-  if (!Types.ObjectId.isValid(sessionId)) {
+  if (!Types.ObjectId.isValid(String(sessionId || ""))) {
     throw new ApiError(400, "Valid sessionId is required");
   }
 
@@ -172,7 +232,7 @@ export const bulkMarkAttendance = asyncHandler(async (req, res) => {
 
   const ops = records.map(
     (record: { student: string; status: string }) => {
-      if (!Types.ObjectId.isValid(record.student)) {
+      if (!Types.ObjectId.isValid(String(record.student || ""))) {
         throw new ApiError(400, "Invalid student ID");
       }
 
@@ -234,10 +294,12 @@ export const bulkMarkAttendance = asyncHandler(async (req, res) => {
 
 /**
  * Admin: list attendance records, including legacy records.
- * Query: course, student, date, year.
+ *
+ * Query:
+ * course, student, date, year
  */
 export const listAttendance = asyncHandler(async (req, res) => {
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, any> = {};
 
   if (req.query.course) {
     filter.course = req.query.course;
@@ -252,15 +314,10 @@ export const listAttendance = asyncHandler(async (req, res) => {
       $gte: dayStart(req.query.date),
       $lte: dayEnd(req.query.date),
     };
-  }
-
-  if (req.query.year !== undefined) {
+  } else if (req.query.year !== undefined) {
     const selectedYear = getSelectedYear(req.query.year);
 
     filter.date = {
-      ...(typeof filter.date === "object" && filter.date !== null
-        ? filter.date
-        : {}),
       $gte: new Date(selectedYear, 0, 1),
       $lt: new Date(selectedYear + 1, 0, 1),
     };
@@ -301,54 +358,58 @@ export const deleteAttendance = asyncHandler(async (req, res) => {
 export const myAttendanceSummary = asyncHandler(async (req, res) => {
   const selectedYear = getSelectedYear(req.query.year);
 
-  const studentId = (
-    req as typeof req & {
-      user?: {
-        student?: Types.ObjectId | string;
-      };
-    }
-  ).user?.student;
+  // Find the Student profile linked to the logged-in User.
+  const student = await getLoggedInStudent(req);
 
-  if (!studentId || !Types.ObjectId.isValid(String(studentId))) {
-    throw new ApiError(400, "Student account is not linked");
-  }
-
-  const student = await Student.findById(studentId);
-
-  if (!student) {
-    throw new ApiError(404, "Student not found");
-  }
-
-  const records = await Attendance.find({
+  const allRecords = await Attendance.find({
     student: student._id,
   })
     .populate("course", "title subject classLevel")
     .populate("session", "year title status date")
     .sort({ date: -1 });
 
-  const legacy = records.filter((record) => !record.session);
+  // Legacy records do not have a session reference.
+  const legacy = allRecords.filter((record) => !record.session);
 
-  const sessionRecords = records.filter((record) =>
-    Boolean(record.session)
-  );
+  // Keep only session records from the selected year.
+  const sessionRecords = allRecords.filter((record) => {
+    if (!record.session) {
+      return false;
+    }
+
+    const session = record.session as any;
+
+    return Number(session.year) === selectedYear;
+  });
+
+  // Support both old single-course and new multiple-course fields.
+  const studentCourses = [
+    ...(student.courses || []),
+    ...(student.course ? [student.course] : []),
+  ];
+
+  const uniqueCourses = [
+    ...new Map(
+      studentCourses.map((course) => [String(course), course])
+    ).values(),
+  ];
 
   const heldSessions = await ClassSession.find({
     year: selectedYear,
     status: "HELD",
     course: {
-      $in: student.courses || [],
+      $in: uniqueCourses,
     },
-  }).populate("course", "title subject classLevel");
+  })
+    .populate("course", "title subject classLevel")
+    .sort({ date: 1 });
 
   const sessionRecordMap = new Map(
-    sessionRecords.map((record) => [
-      String(
-        typeof record.session === "object"
-          ? (record.session as any)._id
-          : record.session
-      ),
-      record,
-    ])
+    sessionRecords.map((record) => {
+      const session = record.session as any;
+
+      return [String(session._id), record];
+    })
   );
 
   const monthlyMap = new Map<
@@ -389,8 +450,13 @@ export const myAttendanceSummary = asyncHandler(async (req, res) => {
     }
 
     const monthStats = monthlyMap.get(monthKey)!;
+
     const record = sessionRecordMap.get(String(session._id));
-    const status = (record?.status || "ABSENT") as AttendanceStatus;
+
+    // Missing attendance for a held session counts as ABSENT.
+    const status = (
+      record?.status || "ABSENT"
+    ) as AttendanceStatus;
 
     stats.total++;
     monthStats.total++;
@@ -456,7 +522,7 @@ export const myAttendanceSummary = asyncHandler(async (req, res) => {
   ).length;
 
   return success(res, {
-    records,
+    records: [...sessionRecords, ...legacy],
     stats: {
       ...stats,
       legacy: {
