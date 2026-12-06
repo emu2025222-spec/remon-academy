@@ -75,9 +75,7 @@ export function Navbar() {
   }
 
   const dashboardPath =
-    user?.role === "ADMIN"
-      ? "/admin/dashboard"
-      : "/student/dashboard";
+    user?.role === "ADMIN" ? "/admin/dashboard" : "/student/dashboard";
 
   return (
     <header
@@ -87,14 +85,14 @@ export function Navbar() {
           : "border-slate-100 bg-white"
       }`}
     >
-      <nav className="container-page flex min-h-[76px] items-center justify-between gap-4">
+      <nav className="container-page flex min-h-[76px] items-center justify-between gap-3">
         {/* BRAND */}
         <Link
           to="/"
           onClick={closeMenu}
-          className="group flex shrink-0 items-center gap-2.5"
+          className="group flex min-w-0 shrink items-center gap-2.5"
         >
-          <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-white transition-transform duration-300 group-hover:scale-105">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white transition-transform duration-300 group-hover:scale-105">
             <img
               src="/logo.png"
               alt="REMON Academy"
@@ -102,7 +100,7 @@ export function Navbar() {
             />
           </div>
 
-          <div className="leading-tight">
+          <div className="min-w-0 leading-tight">
             <h2 className="font-display text-[17px] font-extrabold tracking-tight text-[#0b1f4d]">
               {brand.name}
             </h2>
@@ -198,6 +196,18 @@ export function Navbar() {
           )}
         </div>
 
+        {/* MOBILE STUDENT LOGIN */}
+        {!user && (
+          <Link
+            to="/login"
+            onClick={closeMenu}
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f4d] px-3 py-2.5 text-xs font-bold text-white lg:hidden"
+          >
+            <GraduationCap className="h-4 w-4" />
+            Student Login
+          </Link>
+        )}
+
         {/* MOBILE MENU BUTTON */}
         <button
           type="button"
@@ -206,11 +216,7 @@ export function Navbar() {
           aria-expanded={open}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-[#0b1f4d] transition-all hover:border-[#c9a24b] lg:hidden"
         >
-          {open ? (
-            <X className="h-5 w-5" />
-          ) : (
-            <Menu className="h-5 w-5" />
-          )}
+          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </nav>
 
@@ -307,9 +313,9 @@ export function Navbar() {
                   01567936519
                 </a>
 
-                {/* MOBILE LOGIN */}
-                <div className="mt-3 border-t border-slate-100 pt-4">
-                  {user ? (
+                {/* MOBILE DASHBOARD / LOGOUT */}
+                {user && (
+                  <div className="mt-3 border-t border-slate-100 pt-4">
                     <div className="flex gap-2">
                       <Link
                         to={dashboardPath}
@@ -329,18 +335,8 @@ export function Navbar() {
                         <LogOut className="h-4 w-4" />
                       </button>
                     </div>
-                  ) : (
-                    <Link
-                      to="/login"
-                      onClick={closeMenu}
-                      className="flex items-center justify-center gap-2 rounded-xl bg-[#0b1f4d] px-5 py-3 text-sm font-bold text-white"
-                    >
-                      <GraduationCap className="h-4 w-4" />
-                      Student Login
-                      <ChevronDown className="h-4 w-4 -rotate-90" />
-                    </Link>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </motion.div>
           </>
