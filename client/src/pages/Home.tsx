@@ -81,6 +81,119 @@ const learningPoints = [
   "Transparent fee information",
 ];
 
+function NewYearCelebration() {
+  const [visible, setVisible] = useState(true);
+
+  const particles = Array.from({ length: 24 }, (_, i) => ({
+    left: `${(i * 37) % 100}%`,
+    delay: (i % 8) * 0.25,
+    duration: 3 + (i % 4),
+  }));
+
+  if (!visible) return null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -35 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.8 }}
+      className="relative z-30 overflow-hidden bg-[#081936] px-4 py-12 text-center sm:py-16"
+    >
+      <button
+        onClick={() => setVisible(false)}
+        className="absolute right-4 top-4 z-20 rounded-full border border-white/20 px-3 py-1 text-sm text-white/70 hover:bg-white/10"
+        aria-label="Close New Year celebration"
+      >
+        ✕
+      </button>
+
+      {particles.map((particle, i) => (
+        <motion.span
+          key={i}
+          className="pointer-events-none absolute top-0 text-lg text-amber-300"
+          style={{ left: particle.left }}
+          initial={{ y: -20, opacity: 0 }}
+          animate={{
+            y: ["0%", "350px"],
+            opacity: [0, 1, 0],
+            rotate: [0, 180, 360],
+          }}
+          transition={{
+            duration: particle.duration,
+            delay: particle.delay,
+            repeat: Infinity,
+            ease: "linear",
+          }}
+        >
+          {i % 3 === 0 ? "✦" : i % 3 === 1 ? "✧" : "•"}
+        </motion.span>
+      ))}
+
+      <div className="relative z-10 mx-auto max-w-3xl">
+        <motion.div
+          animate={{ rotate: [0, -12, 12, 0], scale: [1, 1.15, 1] }}
+          transition={{ duration: 2, repeat: Infinity }}
+          className="mb-4 text-4xl"
+        >
+          🎆
+        </motion.div>
+
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="mb-3 text-xs font-bold tracking-[0.4em] text-amber-300 sm:text-sm"
+        >
+          A NEW CHAPTER BEGINS
+        </motion.p>
+
+        <motion.h2
+          initial={{ scale: 0.7, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 1, type: "spring" }}
+          className="text-3xl font-black tracking-wide text-white sm:text-5xl md:text-6xl"
+        >
+          HAPPY NEW YEAR
+        </motion.h2>
+
+        <motion.h1
+          animate={{
+            textShadow: [
+              "0 0 10px #d6a84b",
+              "0 0 35px #facc15",
+              "0 0 10px #d6a84b",
+            ],
+          }}
+          transition={{ duration: 2, repeat: Infinity }}
+          className="mt-2 text-6xl font-black text-amber-300 sm:text-8xl"
+        >
+          2027
+        </motion.h1>
+
+        <motion.p
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.8 }}
+          className="mx-auto mt-5 max-w-xl text-sm leading-7 text-blue-100 sm:text-base"
+        >
+          May this new year bring new dreams, greater achievements
+          and endless opportunities. Wishing everyone at REMON Academy
+          a wonderful year ahead!
+        </motion.p>
+
+        <motion.div
+          animate={{ scale: [1, 1.08, 1] }}
+          transition={{ duration: 2, repeat: Infinity }}
+          className="mt-7 inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-6 py-3 text-sm font-bold text-amber-200"
+        >
+          ✨ Learn. Grow. Achieve. ✨
+        </motion.div>
+      </div>
+
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(212,168,75,0.16),transparent_65%)]" />
+    </motion.div>
+  );
+}
+
 function SectionHeading({
   eyebrow,
   title,
@@ -172,6 +285,7 @@ export default function Home() {
 
   return (
     <main className="remon-home">
+      <NewYearCelebration />
       {/* HERO */}
       <section className="remon-hero">
         <SpaceBackground />
