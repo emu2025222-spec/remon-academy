@@ -1757,3 +1757,59 @@ button:disabled {
     transition: none;
   }
 }
+
+
+.remon-home {
+  position: relative;
+  isolation: isolate;
+  background: transparent !important;
+  overflow: clip;
+}
+
+.remon-campus-background {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #78b7ee;
+}
+
+.remon-campus-background iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+
+.remon-home > section {
+  position: relative;
+  background: rgba(5, 18, 38, 0.55) !important;
+  backdrop-filter: blur(3px);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.remon-home .remon-hero {
+  background: linear-gradient(
+    180deg,
+    rgba(5, 20, 45, 0.20),
+    rgba(5, 20, 45, 0.48)
+  ) !important;
+}
+
+.remon-home .remon-stats-section,
+.remon-home .remon-section,
+.remon-home .remon-programs-section,
+.remon-home .remon-teachers-section,
+.remon-home .remon-notices-section,
+.remon-home .remon-courses-section,
+.remon-home .remon-final-cta {
+  background: rgba(5, 17, 37, 0.68) !important;
+}
+
+@media (max-width: 640px) {
+  .remon-home > section {
+    backdrop-filter: blur(4px);
+  }
+}

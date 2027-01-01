@@ -14,24 +14,15 @@ import {
   ShieldCheck,
   Sparkles,
   ClipboardCheck,
-  Star,
-  Quote,
-  Award,
   Search,
   Play,
   Clock,
-  Atom,
   Calculator,
-  Languages,
-  BriefcaseBusiness,
   School,
-  Headphones,
   Brain,
   FileQuestion,
   MonitorPlay,
   HeartHandshake,
-  Rocket,
-  Orbit,
   Target,
 } from "lucide-react";
 
@@ -81,34 +72,6 @@ const learningPoints = [
   "Transparent fee information",
 ];
 
-function RemonCampus() {
-  return (
-    <section className="relative overflow-hidden bg-[#071a35] py-8 sm:py-12">
-      <div className="container-page mb-6 text-center">
-        <span className="text-xs font-bold tracking-[0.3em] text-amber-400">
-          OUR CAMPUS
-        </span>
-        <h2 className="mt-2 text-3xl font-black text-white sm:text-4xl">
-          Welcome to <span className="text-amber-400">REMON Academy</span>
-        </h2>
-        <p className="mx-auto mt-3 max-w-xl text-sm text-blue-100/80">
-          A place to learn, grow and build a brighter future.
-        </p>
-      </div>
-
-      <div className="relative mx-auto w-full overflow-hidden border-y border-amber-400/20 shadow-2xl">
-        <iframe
-          src="/remon-academy-campus.html"
-          title="REMON Academy 3D Campus"
-          className="block h-[420px] w-full border-0 sm:h-[560px] lg:h-[680px]"
-          loading="eager"
-          allow="autoplay"
-        />
-      </div>
-    </section>
-  );
-}
-
 function SectionHeading({
   eyebrow,
   title,
@@ -129,22 +92,6 @@ function SectionHeading({
         {title} <span>{highlight}</span>
       </h2>
       {description && <p>{description}</p>}
-    </div>
-  );
-}
-
-function SpaceBackground() {
-  return (
-    <div className="remon-space-background" aria-hidden="true">
-      <div className="remon-stars remon-stars-one" />
-      <div className="remon-stars remon-stars-two" />
-      <div className="remon-stars remon-stars-three" />
-      <div className="remon-planet-glow" />
-      <div className="remon-planet">
-        <div className="remon-planet-light" />
-      </div>
-      <div className="remon-orbit remon-orbit-one" />
-      <div className="remon-orbit remon-orbit-two" />
     </div>
   );
 }
@@ -200,11 +147,18 @@ export default function Home() {
 
   return (
     <main className="remon-home">
-      <RemonCampus />
+
+      {/* FULL PAGE 3D CAMPUS BACKGROUND */}
+      <div className="remon-campus-background" aria-hidden="true">
+        <iframe
+          src="/remon-academy-final.html"
+          title="REMON Academy 3D Campus"
+          tabIndex={-1}
+        />
+      </div>
+
       {/* HERO */}
       <section className="remon-hero">
-        <SpaceBackground />
-
         <div className="remon-hero-content">
           <motion.div
             initial="hidden"
@@ -546,7 +500,9 @@ export default function Home() {
       <section className="remon-section remon-founder-section">
         <div className="container-page">
           <div className="remon-founder-card">
-            <div className="remon-founder-symbol"><Quote size={36} /></div>
+            <div className="remon-founder-symbol">
+              <Sparkles size={36} />
+            </div>
             <div>
               <span className="remon-kicker">A Message from the Founder</span>
               <blockquote>
@@ -586,7 +542,11 @@ export default function Home() {
 
             <div className="remon-notice-grid">
               {notices.map((notice, index) => (
-                <Link to={`/notices/${notice.slug}`} key={notice._id} className="remon-notice-card">
+                <Link
+                  to={`/notices/${notice.slug}`}
+                  key={notice._id}
+                  className="remon-notice-card"
+                >
                   <div className="remon-notice-top">
                     <BookMarked size={26} />
                     <span>0{index + 1}</span>
