@@ -8,6 +8,7 @@ import {
   GraduationCap,
   XCircle,
   ClipboardList,
+  Target,
 } from "lucide-react";
 
 import { api, getErrorMessage } from "../../services/api";
@@ -94,10 +95,34 @@ function statusColor(status: AttendanceStatus) {
 }
 
 function statusClasses(status: AttendanceStatus) {
-  if (status === "PRESENT") return "bg-green-100 text-green-700";
-  if (status === "LATE") return "bg-amber-100 text-amber-700";
-  if (status === "LEAVE") return "bg-blue-100 text-blue-700";
-  return "bg-red-100 text-red-700";
+  if (status === "PRESENT") return "bg-emerald-50 text-emerald-700";
+  if (status === "LATE") return "bg-amber-50 text-amber-700";
+  if (status === "LEAVE") return "bg-blue-50 text-blue-700";
+  return "bg-red-50 text-red-700";
+}
+
+function SummaryCard({
+  label,
+  value,
+  icon: Icon,
+  color,
+}: {
+  label: string;
+  value: string | number;
+  icon: typeof CheckCircle2;
+  color: string;
+}) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-slate-500">{label}</span>
+        <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${color}`}>
+          <Icon size={17} />
+        </div>
+      </div>
+      <p className="mt-2 text-2xl font-bold text-brand-navyDark">{value}</p>
+    </div>
+  );
 }
 
 export default function StudentAttendance() {
@@ -131,9 +156,7 @@ export default function StudentAttendance() {
 
       try {
         const response = await api.get("/attendance/my", {
-          params: {
-            year: selectedYear,
-          },
+          params: { year: selectedYear },
         });
 
         if (!active) return;
@@ -157,13 +180,9 @@ export default function StudentAttendance() {
 
         setMonthlyStats(data.monthlyStats || []);
       } catch (error) {
-        if (active) {
-          show(getErrorMessage(error), "error");
-        }
+        if (active) show(getErrorMessage(error), "error");
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     }
 
@@ -183,7 +202,6 @@ export default function StudentAttendance() {
       return record.session.year === selectedYear;
     }
 
-    // Session ID is not populated: the backend response should populate it.
     return false;
   });
 
@@ -193,37 +211,33 @@ export default function StudentAttendance() {
   if (loading) return <Loader />;
 
   return (
-    <div className="space-y-8">
-      {/* PAGE HEADER */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="mb-3 flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navyDark">
-              <BarChart3 className="h-4 w-4 text-brand-goldLight" />
-            </div>
+    <div className="mx-auto max-w-7xl space-y-6 pb-8">
 
-            <span className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-gold">
-              Academic Performance
-            </span>
+      {/* HEADER */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-brand-gold">
+            <GraduationCap size={16} />
+            Student Portal
           </div>
 
-          <h1 className="font-display text-3xl font-semibold text-brand-navyDark sm:text-4xl">
-            Attendance
+          <h1 className="font-display text-2xl font-bold text-brand-navyDark sm:text-3xl">
+            My Attendance
           </h1>
 
-          <p className="mt-2 text-sm text-slate-500">
-            View your attendance and monthly performance by academic year.
+          <p className="mt-1 text-sm text-slate-500">
+            Track your attendance and academic progress.
           </p>
         </div>
 
         {/* YEAR SELECTOR */}
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <CalendarDays className="h-5 w-5 text-brand-gold" />
+        <div className="flex w-fit items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+          <CalendarDays size={19} className="text-brand-gold" />
 
           <div>
             <label
               htmlFor="attendance-year"
-              className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+              className="block text-[10px] font-semibold uppercase text-slate-400"
             >
               Academic Year
             </label>
@@ -239,250 +253,182 @@ export default function StudentAttendance() {
 
                 if (
                   event.target.value === "" ||
-                  (Number.isInteger(value) &&
-                    value >= 2000 &&
-                    value <= 2100)
+                  (Number.isInteger(value) && value >= 2000 && value <= 2100)
                 ) {
                   setSelectedYear(
                     event.target.value === "" ? selectedYear : value
                   );
                 }
               }}
-              className="mt-1 w-24 border-0 bg-transparent p-0 font-semibold text-brand-navyDark outline-none focus:ring-0"
+              className="w-20 border-0 bg-transparent p-0 text-sm font-bold text-brand-navyDark outline-none focus:ring-0"
             />
           </div>
         </div>
       </div>
 
-      {/* OVERALL ATTENDANCE */}
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between">
-            <BarChart3 className="h-6 w-6 text-brand-gold" />
-            <span className="text-xs font-semibold uppercase text-slate-400">
-              Overall
-            </span>
-          </div>
+      {/* SUMMARY CARDS */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <SummaryCard
+          label="Attendance Rate"
+          value={`${stats.percentage}%`}
+          icon={BarChart3}
+          color="bg-blue-50 text-blue-600"
+        />
 
-          <p className="mt-5 font-display text-4xl font-bold text-brand-navyDark">
-            {stats.percentage}%
-          </p>
+        <SummaryCard
+          label="Present"
+          value={stats.present}
+          icon={CheckCircle2}
+          color="bg-emerald-50 text-emerald-600"
+        />
 
-          <p className="mt-1 text-sm text-slate-500">Attendance rate</p>
+        <SummaryCard
+          label="Absent"
+          value={stats.absent}
+          icon={XCircle}
+          color="bg-red-50 text-red-600"
+        />
 
-          <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full rounded-full bg-brand-navyDark transition-all"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-
-          <p className="mt-2 text-xs text-slate-400">
-            {stats.present + stats.late * 0.5} weighted classes attended
-          </p>
-        </div>
-
-        <div className="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
-          <CheckCircle2 className="h-6 w-6 text-green-600" />
-          <p className="mt-5 font-display text-4xl font-bold text-brand-navyDark">
-            {stats.present}
-          </p>
-          <p className="mt-1 text-sm text-slate-500">Present</p>
-        </div>
-
-        <div className="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
-          <XCircle className="h-6 w-6 text-red-600" />
-          <p className="mt-5 font-display text-4xl font-bold text-brand-navyDark">
-            {stats.absent}
-          </p>
-          <p className="mt-1 text-sm text-slate-500">Absent</p>
-        </div>
-
-        <div className="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
-          <Clock3 className="h-6 w-6 text-amber-500" />
-          <p className="mt-5 font-display text-4xl font-bold text-brand-navyDark">
-            {stats.late}
-          </p>
-          <p className="mt-1 text-sm text-slate-500">Late</p>
-        </div>
+        <SummaryCard
+          label="Late"
+          value={stats.late}
+          icon={Clock3}
+          color="bg-amber-50 text-amber-600"
+        />
       </div>
 
-      {/* MONTHLY TARGET */}
-      <section className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-gold">
-              Monthly Attendance Goal
-            </p>
+      {/* ATTENDANCE PROGRESS */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navyDark text-brand-goldLight">
+              <Target size={20} />
+            </div>
 
-            <h2 className="mt-2 font-display text-2xl font-semibold text-brand-navyDark">
-              Your target is 90%
-            </h2>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Leave is excluded from the percentage calculation.
-            </p>
+            <div>
+              <h2 className="font-semibold text-brand-navyDark">
+                Attendance Goal
+              </h2>
+              <p className="text-xs text-slate-500">
+                Your target is {stats.target}% attendance.
+              </p>
+            </div>
           </div>
 
           <span
-            className={`w-fit rounded-full px-4 py-2 text-xs font-bold ${
+            className={`w-fit rounded-full px-3 py-1.5 text-xs font-bold ${
               targetReached
-                ? "bg-green-100 text-green-700"
-                : "bg-amber-100 text-amber-700"
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-amber-50 text-amber-700"
             }`}
           >
-            {targetReached ? "TARGET ACHIEVED" : "TARGET NOT REACHED"}
+            {targetReached ? "TARGET ACHIEVED" : "KEEP IMPROVING"}
           </span>
         </div>
 
-        <div className="mt-6 flex items-end justify-between">
-          <p className="font-display text-4xl font-bold text-brand-navyDark">
+        <div className="mt-5 flex items-center justify-between">
+          <span className="text-sm text-slate-500">Your progress</span>
+          <span className="text-lg font-bold text-brand-navyDark">
             {stats.percentage}%
-          </p>
-
-          <p className="text-sm font-semibold text-slate-500">
-            Target: {stats.target}%
-          </p>
+          </span>
         </div>
 
-        <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100">
+        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
           <div
-            className={`h-full rounded-full transition-all ${
-              targetReached ? "bg-green-500" : "bg-brand-gold"
+            className={`h-full rounded-full transition-all duration-500 ${
+              targetReached ? "bg-emerald-500" : "bg-brand-gold"
             }`}
             style={{ width: `${progress}%` }}
           />
         </div>
 
-        <p className="mt-3 text-xs text-slate-400">
-          {stats.total} counted classes • {stats.leave} leave records excluded
-        </p>
+        <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-slate-400">
+          <span>{stats.total} counted classes</span>
+          <span>{stats.leave} leave records excluded</span>
+        </div>
       </section>
 
-      {/* STATUS SUMMARY */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { title: "Present", value: stats.present },
-          { title: "Absent", value: stats.absent },
-          { title: "Late", value: stats.late },
-          { title: "Leave", value: stats.leave },
-        ].map((item) => (
-          <div
-            key={item.title}
-            className="rounded-2xl border border-slate-200 bg-white p-5"
-          >
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              {item.title}
-            </p>
-
-            <p className="mt-2 text-3xl font-bold text-brand-navyDark">
-              {item.value}
-            </p>
-          </div>
-        ))}
-      </div>
-
       {/* MONTHLY REPORT */}
-      <section className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
-        <div className="mb-6 flex items-center gap-3">
-          <CalendarDays className="h-5 w-5 text-brand-gold" />
-
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-5 flex items-center gap-3">
+          <CalendarDays className="text-brand-gold" size={20} />
           <div>
-            <h2 className="font-display text-xl font-semibold text-brand-navyDark">
-              Monthly Attendance Report
+            <h2 className="font-semibold text-brand-navyDark">
+              Monthly Report
             </h2>
-
-            <p className="mt-1 text-xs text-slate-400">
-              {selectedYear} month-by-month attendance performance.
+            <p className="text-xs text-slate-400">
+              Attendance performance during {selectedYear}.
             </p>
           </div>
         </div>
 
         {monthlyStats.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center">
-            <CalendarDays className="mx-auto h-8 w-8 text-slate-300" />
-
-            <p className="mt-3 text-sm text-slate-400">
-              No monthly attendance data available for {selectedYear}.
+          <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center">
+            <CalendarDays className="mx-auto text-slate-300" size={28} />
+            <p className="mt-2 text-sm text-slate-500">
+              No monthly attendance data available.
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {monthlyStats.map((month) => {
               const reached = month.percentage >= stats.target;
 
               return (
                 <div
                   key={month.month}
-                  className="rounded-2xl border border-slate-200 p-5"
+                  className="rounded-xl border border-slate-100 bg-slate-50/70 p-4"
                 >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h3 className="font-semibold text-brand-navyDark">
+                      <h3 className="text-sm font-semibold text-brand-navyDark">
                         {formatMonth(month.month)}
                       </h3>
-
                       <p className="mt-1 text-xs text-slate-400">
-                        {month.total} counted classes • {month.leave} leave
+                        {month.total} classes
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <span className="font-display text-2xl font-bold text-brand-navyDark">
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg font-bold text-brand-navyDark">
                         {month.percentage}%
                       </span>
-
                       <span
-                        className={`rounded-full px-3 py-1 text-[10px] font-bold ${
+                        className={`rounded-full px-2 py-1 text-[9px] font-bold ${
                           reached
-                            ? "bg-green-100 text-green-700"
-                            : "bg-amber-100 text-amber-700"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-amber-50 text-amber-700"
                         }`}
                       >
-                        {reached ? "TARGET MET" : "BELOW TARGET"}
+                        {reached ? "ACHIEVED" : "BELOW GOAL"}
                       </span>
                     </div>
                   </div>
 
-                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200">
                     <div
                       className={`h-full rounded-full ${
-                        reached ? "bg-green-500" : "bg-brand-gold"
+                        reached ? "bg-emerald-500" : "bg-brand-gold"
                       }`}
                       style={{
-                        width: `${Math.min(100, month.percentage)}%`,
+                        width: `${Math.min(100, Math.max(0, month.percentage))}%`,
                       }}
                     />
                   </div>
 
-                  <div className="mt-4 grid grid-cols-4 gap-2">
-                    <div className="rounded-xl bg-green-50 p-3 text-center">
-                      <p className="font-bold text-green-700">
-                        {month.present}
-                      </p>
-                      <p className="text-[10px] text-green-600">Present</p>
-                    </div>
-
-                    <div className="rounded-xl bg-red-50 p-3 text-center">
-                      <p className="font-bold text-red-700">
-                        {month.absent}
-                      </p>
-                      <p className="text-[10px] text-red-600">Absent</p>
-                    </div>
-
-                    <div className="rounded-xl bg-amber-50 p-3 text-center">
-                      <p className="font-bold text-amber-700">
-                        {month.late}
-                      </p>
-                      <p className="text-[10px] text-amber-600">Late</p>
-                    </div>
-
-                    <div className="rounded-xl bg-blue-50 p-3 text-center">
-                      <p className="font-bold text-blue-700">
-                        {month.leave}
-                      </p>
-                      <p className="text-[10px] text-blue-600">Leave</p>
-                    </div>
+                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs">
+                    <span className="text-emerald-700">
+                      Present: {month.present}
+                    </span>
+                    <span className="text-red-600">
+                      Absent: {month.absent}
+                    </span>
+                    <span className="text-amber-600">
+                      Late: {month.late}
+                    </span>
+                    <span className="text-blue-600">
+                      Leave: {month.leave}
+                    </span>
                   </div>
                 </div>
               );
@@ -491,74 +437,66 @@ export default function StudentAttendance() {
         )}
       </section>
 
-      {/* SESSION HISTORY */}
-      <section className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 px-6 py-6">
-          <div className="flex items-center gap-3">
-            <ClipboardList className="h-5 w-5 text-brand-gold" />
-
-            <div>
-              <h2 className="font-display text-xl font-semibold text-brand-navyDark">
-                {selectedYear} Attendance History
-              </h2>
-
-              <p className="mt-1 text-xs text-slate-400">
-                Your recorded session attendance for {selectedYear}.
-              </p>
-            </div>
+      {/* ATTENDANCE HISTORY */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+          <ClipboardList className="text-brand-gold" size={20} />
+          <div>
+            <h2 className="font-semibold text-brand-navyDark">
+              Attendance History
+            </h2>
+            <p className="text-xs text-slate-400">
+              Your recorded classes for {selectedYear}.
+            </p>
           </div>
         </div>
 
         {sessionRecords.length === 0 ? (
-          <div className="p-10 text-center">
-            <CalendarDays className="mx-auto h-8 w-8 text-slate-300" />
-
-            <p className="mt-3 text-sm text-slate-400">
+          <div className="p-8 text-center">
+            <CalendarDays className="mx-auto text-slate-300" size={28} />
+            <p className="mt-2 text-sm text-slate-500">
               No session attendance records for {selectedYear}.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px] text-sm">
+            <table className="w-full min-w-[520px] text-sm">
               <thead>
-                <tr className="bg-slate-50 text-left text-xs uppercase text-slate-400">
-                  <th className="px-5 py-4">Date</th>
-                  <th className="px-5 py-4">Course</th>
-                  <th className="px-5 py-4">Status</th>
+                <tr className="bg-slate-50 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <th className="px-5 py-3">Date</th>
+                  <th className="px-5 py-3">Course</th>
+                  <th className="px-5 py-3">Status</th>
                 </tr>
               </thead>
 
               <tbody>
                 {sessionRecords.map((record) => {
                   const course =
-                    typeof record.course === "object"
-                      ? record.course
-                      : null;
+                    typeof record.course === "object" ? record.course : null;
 
                   return (
                     <tr
                       key={record._id}
-                      className="border-t border-slate-100"
+                      className="border-t border-slate-100 hover:bg-slate-50/70"
                     >
-                      <td className="px-5 py-4">
+                      <td className="whitespace-nowrap px-5 py-3 text-slate-600">
                         {formatDate(record.date)}
                       </td>
 
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-3">
                         <p className="font-medium text-brand-navyDark">
                           {course?.title || "-"}
                         </p>
-
                         {course?.subject && (
-                          <p className="mt-1 text-xs text-slate-400">
+                          <p className="mt-0.5 text-xs text-slate-400">
                             {course.subject}
                           </p>
                         )}
                       </td>
 
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-3">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs font-bold ${statusClasses(
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusClasses(
                             record.status
                           )}`}
                         >
@@ -574,56 +512,45 @@ export default function StudentAttendance() {
         )}
       </section>
 
-      {/* LEGACY RECORDS */}
+      {/* PREVIOUS RECORDS */}
       {legacyRecords.length > 0 && (
-        <section className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-6 py-5">
-            <div className="flex items-center gap-3">
-              <GraduationCap className="h-5 w-5 text-brand-gold" />
-
-              <div>
-                <h2 className="font-display text-lg font-semibold text-brand-navyDark">
-                  Previous Attendance Records
-                </h2>
-
-                <p className="mt-1 text-xs text-slate-400">
-                  Older records saved before the session-based attendance system.
-                </p>
-              </div>
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+            <GraduationCap className="text-brand-gold" size={20} />
+            <div>
+              <h2 className="font-semibold text-brand-navyDark">
+                Previous Attendance
+              </h2>
+              <p className="text-xs text-slate-400">
+                Records from the previous attendance system.
+              </p>
             </div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[550px] text-sm">
+            <table className="w-full min-w-[500px] text-sm">
               <thead>
-                <tr className="bg-slate-50 text-left text-xs uppercase text-slate-400">
-                  <th className="px-5 py-4">Date</th>
-                  <th className="px-5 py-4">Course</th>
-                  <th className="px-5 py-4">Status</th>
+                <tr className="bg-slate-50 text-left text-[10px] uppercase text-slate-400">
+                  <th className="px-5 py-3">Date</th>
+                  <th className="px-5 py-3">Course</th>
+                  <th className="px-5 py-3">Status</th>
                 </tr>
               </thead>
 
               <tbody>
                 {legacyRecords.map((record) => {
                   const course =
-                    typeof record.course === "object"
-                      ? record.course
-                      : null;
+                    typeof record.course === "object" ? record.course : null;
 
                   return (
-                    <tr
-                      key={record._id}
-                      className="border-t border-slate-100"
-                    >
-                      <td className="px-5 py-4">
+                    <tr key={record._id} className="border-t border-slate-100">
+                      <td className="px-5 py-3 text-slate-600">
                         {formatDate(record.date)}
                       </td>
-
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-3 font-medium text-brand-navyDark">
                         {course?.title || "-"}
                       </td>
-
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-3">
                         <Badge color={statusColor(record.status)}>
                           {record.status}
                         </Badge>
@@ -639,15 +566,13 @@ export default function StudentAttendance() {
 
       {/* LEGACY SUMMARY */}
       {stats.legacy && stats.legacy.total > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Previous system records
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <p className="text-xs font-semibold text-slate-500">
+            PREVIOUS SYSTEM RECORDS
           </p>
-
-          <p className="mt-2 text-2xl font-bold text-brand-navyDark">
-            {stats.legacy.total}
+          <p className="mt-1 text-xl font-bold text-brand-navyDark">
+            {stats.legacy.total} records
           </p>
-
           <p className="mt-1 text-xs text-slate-500">
             These older records are preserved separately and are not included
             in the {selectedYear} attendance percentage.
