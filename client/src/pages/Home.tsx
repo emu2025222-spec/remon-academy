@@ -81,185 +81,30 @@ const learningPoints = [
   "Transparent fee information",
 ];
 
-
-function NewYearCelebration() {
-  const [visible, setVisible] = useState(true);
-
-  const particles = Array.from({ length: 45 }, (_, i) => ({
-    left: `${(i * 47) % 100}%`,
-    top: `${(i * 31) % 100}%`,
-    delay: (i % 12) * 0.35,
-    duration: 3 + (i % 5),
-    size: 5 + (i % 7),
-  }));
-
-  if (!visible) return null;
-
+function RemonCampus() {
   return (
-    <section className="relative isolate overflow-hidden bg-[#061329] px-4 py-16 text-center sm:py-24">
-      {/* Background glow */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(218,165,52,0.19),transparent_60%)]" />
-      <div className="pointer-events-none absolute -left-32 top-10 h-72 w-72 rounded-full bg-blue-500/10 blur-[100px]" />
-      <div className="pointer-events-none absolute -right-32 bottom-0 h-72 w-72 rounded-full bg-amber-400/10 blur-[100px]" />
-
-      {/* Floating particles */}
-      {particles.map((p, i) => (
-        <motion.span
-          key={i}
-          className="pointer-events-none absolute rounded-full bg-amber-300 shadow-[0_0_12px_#facc15]"
-          style={{
-            left: p.left,
-            top: p.top,
-            width: p.size,
-            height: p.size,
-          }}
-          animate={{
-            y: [0, -35, 15, 0],
-            x: [0, 15, -10, 0],
-            opacity: [0.15, 1, 0.3, 0.15],
-            scale: [0.6, 1.5, 0.8, 0.6],
-          }}
-          transition={{
-            duration: p.duration,
-            delay: p.delay,
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
-        />
-      ))}
-
-      {/* Close button */}
-      <button
-        onClick={() => setVisible(false)}
-        className="absolute right-4 top-4 z-30 rounded-full border border-white/20 bg-white/5 px-3 py-2 text-white/70 transition hover:bg-white/15"
-        aria-label="Close celebration"
-      >
-        ✕
-      </button>
-
-      {/* Main content */}
-      <div className="relative z-10 mx-auto max-w-4xl">
-
-        <motion.div
-          initial={{ opacity: 0, y: -25 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1 }}
-          className="mb-5 inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-300/10 px-5 py-2 text-xs font-bold tracking-[0.3em] text-amber-300"
-        >
-          <span className="animate-pulse">✦</span>
-          A NEW CHAPTER BEGINS
-          <span className="animate-pulse">✦</span>
-        </motion.div>
-
-        <motion.h2
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1 }}
-          className="text-3xl font-black tracking-wider text-white sm:text-5xl md:text-6xl"
-        >
-          HAPPY NEW YEAR
-        </motion.h2>
-
-        {/* 3D Year */}
-        <div
-          className="relative mx-auto mt-5 flex h-44 items-center justify-center sm:h-60"
-          style={{ perspective: "900px" }}
-        >
-          {/* Rotating orbit rings */}
-          <motion.div
-            className="absolute h-32 w-64 rounded-[50%] border border-amber-300/50 sm:h-40 sm:w-80"
-            animate={{ rotateX: [65, 65], rotateZ: [0, 360] }}
-            transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
-            style={{ transformStyle: "preserve-3d" }}
-          />
-
-          <motion.div
-            className="absolute h-36 w-52 rounded-[50%] border border-blue-300/30 sm:h-44 sm:w-64"
-            animate={{ rotateY: [65, 65], rotateZ: [360, 0] }}
-            transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
-            style={{ transformStyle: "preserve-3d" }}
-          />
-
-          {/* Glowing 3D year */}
-          <motion.div
-            animate={{
-              rotateY: [-10, 10, -10],
-              rotateX: [4, -4, 4],
-              y: [0, -10, 0],
-            }}
-            transition={{
-              duration: 5,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-            style={{
-              transformStyle: "preserve-3d",
-              textShadow:
-                "0 2px 0 #a66b17, 0 4px 0 #8c5914, 0 8px 0 #70450f, 0 14px 25px rgba(0,0,0,.65), 0 0 35px rgba(255,204,80,.65)",
-            }}
-            className="relative z-10 bg-gradient-to-b from-[#fff8d8] via-[#f9ce62] to-[#c47b16] bg-clip-text text-7xl font-black tracking-tight text-transparent sm:text-9xl"
-          >
-            2027
-          </motion.div>
-        </div>
-
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.7, duration: 1 }}
-          className="mx-auto mt-2 max-w-2xl text-sm leading-7 text-blue-100 sm:text-lg"
-        >
-          May this new year bring new dreams, greater achievements
-          and endless opportunities. Wishing everyone at REMON Academy
-          a wonderful year ahead!
-        </motion.p>
-
-        <motion.div
-          animate={{
-            scale: [1, 1.06, 1],
-            boxShadow: [
-              "0 0 10px rgba(245,190,70,.15)",
-              "0 0 30px rgba(245,190,70,.35)",
-              "0 0 10px rgba(245,190,70,.15)",
-            ],
-          }}
-          transition={{ duration: 2.5, repeat: Infinity }}
-          className="mx-auto mt-8 inline-flex items-center gap-3 rounded-full border border-amber-300/50 bg-gradient-to-r from-amber-300/10 to-yellow-100/10 px-7 py-3 font-bold text-amber-200 backdrop-blur-md"
-        >
-          <span>✨</span>
-          Learn. Grow. Achieve.
-          <span>✨</span>
-        </motion.div>
+    <section className="relative overflow-hidden bg-[#071a35] py-8 sm:py-12">
+      <div className="container-page mb-6 text-center">
+        <span className="text-xs font-bold tracking-[0.3em] text-amber-400">
+          OUR CAMPUS
+        </span>
+        <h2 className="mt-2 text-3xl font-black text-white sm:text-4xl">
+          Welcome to <span className="text-amber-400">REMON Academy</span>
+        </h2>
+        <p className="mx-auto mt-3 max-w-xl text-sm text-blue-100/80">
+          A place to learn, grow and build a brighter future.
+        </p>
       </div>
 
-      {/* Animated fireworks */}
-      {[0, 1, 2, 3, 4, 5].map((item) => (
-        <motion.div
-          key={item}
-          className="pointer-events-none absolute z-0"
-          style={{
-            left: `${10 + ((item * 17) % 80)}%`,
-            top: `${15 + ((item * 13) % 65)}%`,
-          }}
-          animate={{
-            scale: [0.2, 1.4, 0.2],
-            opacity: [0, 1, 0],
-            rotate: [0, 90, 180],
-          }}
-          transition={{
-            duration: 2.5,
-            delay: item * 0.65,
-            repeat: Infinity,
-            ease: "easeOut",
-          }}
-        >
-          <div className="h-12 w-12 rounded-full border-2 border-amber-300/60 shadow-[0_0_30px_rgba(250,204,21,.5)]" />
-          <div className="absolute inset-0 m-auto h-2 w-2 rounded-full bg-white shadow-[0_0_20px_#fff]" />
-        </motion.div>
-      ))}
-
-      {/* Bottom decorative line */}
-      <div className="absolute bottom-0 left-0 h-px w-full bg-gradient-to-r from-transparent via-amber-300/70 to-transparent" />
+      <div className="relative mx-auto w-full overflow-hidden border-y border-amber-400/20 shadow-2xl">
+        <iframe
+          src="/remon-academy-campus.html"
+          title="REMON Academy 3D Campus"
+          className="block h-[420px] w-full border-0 sm:h-[560px] lg:h-[680px]"
+          loading="eager"
+          allow="autoplay"
+        />
+      </div>
     </section>
   );
 }
@@ -355,7 +200,7 @@ export default function Home() {
 
   return (
     <main className="remon-home">
-      <NewYearCelebration />
+      <RemonCampus />
       {/* HERO */}
       <section className="remon-hero">
         <SpaceBackground />
